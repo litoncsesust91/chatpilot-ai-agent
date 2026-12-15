@@ -13,3 +13,4 @@ dist/
 *.tsbuildinfo
 backend/.coverage
 backend/*.db
+docs/supabase.md
