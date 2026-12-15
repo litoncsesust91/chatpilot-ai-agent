@@ -1,0 +1,106 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ApiError, api } from "../lib/api";
+import BillingPanel from "./BillingPanel";
+import EmailChannelPanel from "./EmailChannelPanel";
+
+type Run = {
+  id: string;
+  model: string;
+  status: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  cost_usd: number | null;
+  latency_ms: number | null;
+};
+
+type Props = {
+  workspace: { name: string; role: string; tone_preset: string };
+  plan: string;
+  usage: {
+    drafts_used: number;
+    draft_limit: number;
+    recent_runs?: Run[];
+    value_metrics?: {
+      approved_ai_replies: number;
+      helpful_drafts: number;
+      unhelpful_drafts: number;
+      email_conversations: number;
+    };
+  };
+};
+
+export default function SettingsPage({ workspace, plan, usage }: Props) {
+  const [name, setName] = useState(workspace.name);
+  const [tonePreset, setTonePreset] = useState(workspace.tone_preset);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setName(workspace.name);
+    setTonePreset(workspace.tone_preset);
+  }, [workspace.name, workspace.tone_preset]);
+
+  async function saveWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSaved(false);
+    try {
+      const body: { name: string; tone_preset?: string } = { name };
+      if (plan === "pro") body.tone_preset = tonePreset;
+      const result = await api<{ name: string; tone_preset: string }>("/api/workspace", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+      setName(result.name);
+      setTonePreset(result.tone_preset);
+      setSaved(true);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Could not save workspace settings.");
+    }
+  }
+
+  return (
+    <div className="page-layout">
+      <div className="page-title">
+        <div><p className="eyebrow">WORKSPACE PREFERENCES</p><h1>Settings</h1><p>Manage your workspace and current plan.</p></div>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="settings-grid">
+        <section className="panel settings-panel">
+          <h2>Workspace profile</h2>
+          <form onSubmit={(event) => void saveWorkspace(event)}>
+            <label>Workspace name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required /></label>
+            <label>AI reply tone<select value={tonePreset} disabled={plan !== "pro"} onChange={(event) => setTonePreset(event.target.value)}>
+              <option value="professional">Professional</option>
+              <option value="friendly">Friendly</option>
+              <option value="concise">Concise</option>
+            </select></label>
+            {plan !== "pro" && <small className="billing-disabled">Tone presets are a Pro feature. The professional tone remains active on Free.</small>}
+            <button className="primary-button">Save changes</button>
+            {saved && <span className="form-success" role="status">Settings saved.</span>}
+          </form>
+          <div className="plan-summary"><span>Current plan</span><strong>{plan}</strong><small>{usage.drafts_used} of {usage.draft_limit} AI drafts used this month</small></div>
+        </section>
+        <EmailChannelPanel owner={workspace.role === "owner"} />
+        <BillingPanel />
+        <section className="panel usage-panel">
+          <div className="billing-heading"><div><h2>Product value this period</h2><p>Use these workflow signals to assess whether ChatPilot saves support time.</p></div></div>
+          <div className="value-metrics">
+            <div><strong>{usage.value_metrics?.email_conversations ?? 0}</strong><span>Email conversations</span></div>
+            <div><strong>{usage.value_metrics?.approved_ai_replies ?? 0}</strong><span>Approved AI replies</span></div>
+            <div><strong>{usage.value_metrics?.helpful_drafts ?? 0}</strong><span>Helpful ratings</span></div>
+            <div><strong>{usage.value_metrics?.unhelpful_drafts ?? 0}</strong><span>Needs work ratings</span></div>
+          </div>
+        </section>
+        <section className="panel usage-panel">
+          <div className="billing-heading"><div><h2>AI usage and cost</h2><p>Recent runs for this workspace. Content is never shown here.</p></div></div>
+          {usage.recent_runs?.length ? (
+            <div className="usage-table-wrap"><table><thead><tr><th>Status</th><th>Model</th><th>Tokens</th><th>Cost</th><th>Latency</th></tr></thead><tbody>
+              {usage.recent_runs.map((run) => <tr key={run.id}><td>{run.status}</td><td>{run.model}</td><td>{(run.prompt_tokens ?? 0) + (run.completion_tokens ?? 0) || "Not reported"}</td><td>{run.cost_usd === null ? "Not configured" : `$${run.cost_usd.toFixed(4)}`}</td><td>{run.latency_ms === null ? "—" : `${run.latency_ms} ms`}</td></tr>)}
+            </tbody></table></div>
+          ) : <p className="billing-disabled">No AI runs yet.</p>}
+        </section>
+      </div>
+    </div>
+  );
+}

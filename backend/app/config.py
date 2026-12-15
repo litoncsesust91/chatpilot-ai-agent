@@ -1,0 +1,66 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    secret_key: SecretStr = Field(min_length=32)
+    database_url: str = "sqlite:///./inboxpilot.db"
+    cookie_secure: bool = False
+    ai_enabled: bool = False
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_api_key: SecretStr | None = None
+    ai_model: str = "gpt-4o-mini"
+    ai_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    ai_run_timeout_seconds: int = Field(default=60, ge=5, le=180)
+    ai_max_steps: int = Field(default=3, ge=1, le=5)
+    ai_input_cost_per_million: float | None = Field(default=None, ge=0)
+    ai_output_cost_per_million: float | None = Field(default=None, ge=0)
+    payments_enabled: bool = False
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_price_pro_monthly: str | None = None
+    resend_api_key: SecretStr | None = None
+    resend_webhook_secret: SecretStr | None = None
+    resend_from_address: str | None = None
+    email_inbound_domain: str | None = None
+    app_base_url: str = "http://localhost:5173"
+
+    @field_validator("app_env")
+    @classmethod
+    def valid_environment(cls, value: str) -> str:
+        if value not in {"development", "test", "production"}:
+            raise ValueError("APP_ENV must be development, test, or production")
+        return value
+
+    @model_validator(mode="after")
+    def validate_secrets(self) -> "Settings":
+        if self.app_env == "production":
+            if self.secret_key.get_secret_value().startswith("replace-"):
+                raise ValueError("SECRET_KEY must be replaced in production")
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production")
+        if self.ai_enabled and not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY is required when AI_ENABLED=true")
+        if self.payments_enabled and not all(
+            [self.stripe_secret_key, self.stripe_webhook_secret, self.stripe_price_pro_monthly]
+        ):
+            raise ValueError("Stripe keys and price ID are required when PAYMENTS_ENABLED=true")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

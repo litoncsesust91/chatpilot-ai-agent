@@ -1,0 +1,88 @@
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'closed')", name="ck_conversations_status"),
+        UniqueConstraint("id", "workspace_id", name="uq_conversations_id_workspace"),
+        Index("ix_conversations_workspace_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
+    )
+    customer_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    customer_email: Mapped[str | None] = mapped_column(String(320))
+    channel: Mapped[str] = mapped_column(String(20), default="simulated", nullable=False)
+    subject: Mapped[str] = mapped_column(String(300), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+        nullable=False,
+    )
+    messages: Mapped[list["Message"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
+    )
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["conversation_id", "workspace_id"],
+            ["conversations.id", "conversations.workspace_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("role IN ('customer', 'agent', 'human')", name="ck_messages_role"),
+        CheckConstraint(
+            "status IN ('draft', 'queued', 'sent', 'failed')", name="ck_messages_status"
+        ),
+        CheckConstraint(
+            "feedback IS NULL OR feedback IN ('helpful', 'not_helpful')",
+            name="ck_messages_feedback",
+        ),
+        Index("ix_messages_workspace_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="sent", nullable=False)
+    external_message_id: Mapped[str | None] = mapped_column(String(998), index=True)
+    delivery_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
+    delivery_error_code: Mapped[str | None] = mapped_column(String(80))
+    delivery_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ai_run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id", ondelete="SET NULL"))
+    feedback: Mapped[str | None] = mapped_column(String(20))
+    citations: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    conversation: Mapped[Conversation] = relationship(back_populates="messages")
