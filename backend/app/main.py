@@ -104,6 +104,7 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(health_router)
+    from app.api.auth import mobile_router as mobile_auth_router
     from app.api.auth import router as auth_router
     from app.api.billing import router as billing_router
     from app.api.conversations import router as conversations_router
@@ -115,6 +116,7 @@ def create_app() -> FastAPI:
     from app.api.workspace import router as workspace_router
 
     application.include_router(auth_router)
+    application.include_router(mobile_auth_router)
     application.include_router(billing_router)
     application.include_router(faqs_router)
     application.include_router(conversations_router)

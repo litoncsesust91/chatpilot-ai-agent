@@ -12,11 +12,12 @@ from app.api.dependencies import (
 )
 from app.db import get_db
 from app.schemas.auth import LoginRequest, SignupRequest
-from app.services.auth import login, signup
+from app.services.auth import login, login_mobile, signup, signup_mobile
 from app.services.sessions import get_session_user
 from app.services.usage import usage_summary
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+mobile_router = APIRouter(prefix="/api/mobile/auth", tags=["mobile-auth"])
 
 
 @router.post("/signup", status_code=201)
@@ -70,3 +71,33 @@ def me(
         "plan": context.plan,
         "usage": usage_summary(db, context.workspace.id, context.plan),
     }
+
+
+@mobile_router.post("/signup", status_code=201)
+def mobile_signup_route(
+    payload: SignupRequest, db: Session = Depends(get_db)
+) -> dict[str, object]:
+    return signup_mobile(
+        db, str(payload.email), payload.password, payload.name, payload.workspace_name
+    )
+
+
+@mobile_router.post("/login")
+def mobile_login_route(
+    payload: LoginRequest, request: Request, db: Session = Depends(get_db)
+) -> dict[str, object]:
+    return login_mobile(db, str(payload.email), payload.password, request)
+
+
+@mobile_router.post("/logout")
+def mobile_logout_route(request: Request, db: Session = Depends(get_db)) -> dict[str, str]:
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if scheme.casefold() != "bearer" or not separator or not token:
+        return {"status": "logged_out"}
+    result = get_session_user(db, token)
+    if result is not None:
+        session, _ = result
+        session.revoked_at = datetime.now(UTC)
+        db.commit()
+    return {"status": "logged_out"}

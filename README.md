@@ -6,6 +6,7 @@ ChatPilot AI Agent is a Python and React SaaS starter for human-reviewed, FAQ-gr
 
 - `backend/` — FastAPI API, SQLAlchemy models, migrations, services, and tests.
 - `frontend/` — React, Vite, and TypeScript client.
+- `mobile/` — Expo and React Native Android client, using the same FastAPI API with secure mobile sessions.
 - `docs/` — phase checklist, security notes, and runbook.
 - `Dockerfile` and `docker-compose.yml` — multi-stage app image and local PostgreSQL deployment profile.
 
@@ -40,3 +41,9 @@ See `docs/phase-status.md` for phase scope and implementation status.
 See `docs/deployment.md` for the production release and smoke-check runbook.
 See `docs/email-channel.md` for provisional Resend setup, retry behavior, and data limitations.
 See `docs/customer-validation.md` for the interview and consented prototype workflow.
+
+## Android mobile app
+
+The separate `mobile/` app uses Expo Router and Expo SecureStore. It calls the existing FastAPI service over HTTPS; it does not connect to Supabase directly and contains no server or AI credentials. The API origin is configured in `mobile/app.json` under `expo.extra.apiUrl`.
+
+For development, install Node.js 22.13+ and Android Studio with an Android SDK, then run `npm install` in `mobile/` and `npm run android`. You can also run `npm start` and open the project with Expo Go on an Android device. See `mobile/README.md` for auth and build details. A Play Store release still needs an EAS/Android signing build, device testing, and store setup.

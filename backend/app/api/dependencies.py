@@ -25,6 +25,10 @@ class CurrentWorkspace:
 
 
 def require_csrf(request: Request) -> None:
+    authorization = request.headers.get("Authorization", "")
+    scheme = authorization.partition(" ")[0]
+    if scheme.casefold() == "bearer" and not request.cookies.get(SESSION_COOKIE):
+        return
     cookie_token = request.cookies.get(CSRF_COOKIE)
     header_token = request.headers.get("X-CSRF-Token")
     if not cookie_token or not header_token or not secrets_compare(cookie_token, header_token):
@@ -40,8 +44,18 @@ def secrets_compare(left: str, right: str) -> bool:
     return hmac.compare_digest(left, right)
 
 
+def request_session_token(request: Request) -> str | None:
+    authorization = request.headers.get("Authorization")
+    if authorization is None:
+        return request.cookies.get(SESSION_COOKIE)
+    scheme, separator, token = authorization.partition(" ")
+    if scheme.casefold() != "bearer" or not separator or not token:
+        return None
+    return token
+
+
 def get_current_context(request: Request, db: Session = Depends(get_db)) -> CurrentWorkspace:
-    token = request.cookies.get(SESSION_COOKIE)
+    token = request_session_token(request)
     result = get_session_user(db, token)
     if result is None:
         raise HTTPException(

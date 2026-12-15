@@ -50,6 +50,21 @@ def _slugify(value: str) -> str:
 def signup(
     db: Session, email: str, password: str, name: str, workspace_name: str, response: Response
 ) -> dict[str, str]:
+    user_data, token = _create_account(db, email, password, name, workspace_name)
+    _set_login_cookies(response, token)
+    return user_data
+
+
+def signup_mobile(
+    db: Session, email: str, password: str, name: str, workspace_name: str
+) -> dict[str, object]:
+    user_data, token = _create_account(db, email, password, name, workspace_name)
+    return _mobile_session_response(user_data, token)
+
+
+def _create_account(
+    db: Session, email: str, password: str, name: str, workspace_name: str
+) -> tuple[dict[str, str], str]:
     normalized_email = email.strip().casefold()
     if db.scalar(select(User.id).where(User.email == normalized_email)):
         raise HTTPException(
@@ -85,13 +100,25 @@ def signup(
             status_code=409,
             detail={"code": "signup_conflict", "message": "This account could not be created."},
         ) from error
-    _set_login_cookies(response, token)
-    return {"id": user.id, "email": user.email, "name": user.name}
+    return {"id": user.id, "email": user.email, "name": user.name}, token
 
 
 def login(
     db: Session, email: str, password: str, response: Response, request: Request
 ) -> dict[str, str]:
+    user_data, token = _authenticate_and_create_session(db, email, password, request)
+    _set_login_cookies(response, token)
+    return user_data
+
+
+def login_mobile(db: Session, email: str, password: str, request: Request) -> dict[str, object]:
+    user_data, token = _authenticate_and_create_session(db, email, password, request)
+    return _mobile_session_response(user_data, token)
+
+
+def _authenticate_and_create_session(
+    db: Session, email: str, password: str, request: Request
+) -> tuple[dict[str, str], str]:
     key = request.client.host if request.client else "unknown"
     if login_limiter.is_limited(key):
         raise HTTPException(
@@ -114,5 +141,13 @@ def login(
     login_limiter.clear(key)
     _, token = create_session(db, user)
     db.commit()
-    _set_login_cookies(response, token)
-    return {"id": user.id, "email": user.email, "name": user.name}
+    return {"id": user.id, "email": user.email, "name": user.name}, token
+
+
+def _mobile_session_response(user_data: dict[str, str], token: str) -> dict[str, object]:
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": int(SESSION_TTL.total_seconds()),
+        "user": user_data,
+    }
