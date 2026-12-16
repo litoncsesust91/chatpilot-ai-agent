@@ -26,6 +26,14 @@ For Meta's app details, use these deployed public URLs:
 
 Both pages are served as standalone HTML without requiring a ChatPilot login. The deletion URL is an instruction page, not an automated Meta deletion callback. Confirm the operator identity and contact method on the pages before submitting the app for review.
 
+## Facebook Login for Business settings
+
+- Keep **Native or desktop app** off for the web OAuth flow.
+- Set **Authorise callback URL** (or the equivalent Valid OAuth Redirect URI field) to exactly `https://<your-domain>/api/channels/oauth/callback`. It must match the deployed `META_CALLBACK_URL` value, including scheme, host, path, and trailing-slash behavior.
+- The API version selectors should match `META_GRAPH_API_VERSION` (`v27.0` by default).
+- **Social Discovery** is not needed for ChatPilot's support inbox; turn it off. Leave server IP allowlists empty unless the deployment has stable outbound IPs and they are deliberately maintained.
+- The **Data deletion instructions URL** in Basic app details can use `https://<your-domain>/data-deletion`. This is different from a **Data Deletion Request Callback URL**. ChatPilot currently provides manual deletion instructions and does not implement Meta's signed-request deletion callback. Do not put the instructions page in a callback field. Leave the callback unset and follow Meta's identifier review/deletion process shown in this settings page; opt out only after a real callback is implemented and verified.
+
 Generate an encryption key in PowerShell with:
 
 ```powershell
