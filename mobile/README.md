@@ -11,7 +11,7 @@ This Expo/React Native client uses the existing FastAPI backend and Supabase-bac
 - Rate AI drafts and retry queued email delivery.
 - Create, tag, edit, delete, and page through approved FAQ answers.
 - View workspace usage and recent AI activity on the dashboard.
-- Manage workspace name and reply tone, connect or disconnect the configured email channel, and open subscription checkout or billing management.
+- Manage workspace name, reply tone, and configurable automatic acknowledgment settings; connect or disconnect the configured email channel; and open subscription checkout or billing management.
 - Review, edit, and approve AI drafts. AI requests show a cost/data confirmation first.
 - Confirm before sending email replies, retrying delivery, disconnecting email, or closing conversations.
 

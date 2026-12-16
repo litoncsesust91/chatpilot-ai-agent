@@ -57,7 +57,16 @@ export async function api<T>(
 }
 
 export type User = { id: string; email: string; name: string };
-export type Workspace = { id: string; name: string; role: string; tone_preset: string };
+export type Workspace = {
+  id: string;
+  name: string;
+  role: string;
+  tone_preset: string;
+  auto_ack_use_defaults: boolean;
+  auto_ack_enabled: boolean;
+  auto_ack_delay_seconds: number;
+  auto_ack_message: string;
+};
 export type AiRun = {
   id: string;
   model: string;
