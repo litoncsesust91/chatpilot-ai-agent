@@ -98,12 +98,36 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; padding: 15px; border-bottom: 1px solid #edf0f4; }
 .list-heading h2 { margin: 0; color: #2f3d52; font-size: 13px; }
 .list-heading span { color: #8792a2; font-size: 11px; }
+.list-heading .live-sync { display: flex; align-items: center; gap: 5px; color: #668272; font-size: 9px; white-space: nowrap; }
+.list-heading .inbox-unread-total { margin-left: auto; margin-right: 9px; color: #3867b8; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.live-sync i { width: 6px; height: 6px; border-radius: 50%; background: #27ad6b; box-shadow: 0 0 0 3px #e9f8ef; }
+.inbox-search { display: flex; align-items: center; gap: 7px; margin: 10px 10px 2px; padding: 7px 9px; border: 1px solid #e6eaf1; border-radius: 8px; color: #8490a1; background: #fbfcfe; }
+.inbox-search:focus-within { border-color: #9bb9eb; box-shadow: 0 0 0 3px #eff5ff; }
+.inbox-search input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: #344258; background: transparent; font-size: 10px; }
+.inbox-search > span:last-child { font-size: 17px; line-height: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.channel-filters { display: flex; gap: 5px; overflow-x: auto; padding: 10px; border-bottom: 1px solid #edf0f4; scrollbar-width: thin; }
+.channel-filters button { flex: 0 0 auto; padding: 6px 8px; border: 1px solid #e4e9f1; border-radius: 999px; color: #67748a; background: #fff; font-size: 10px; cursor: pointer; }
+.channel-filters button.active { border-color: #c8d9fa; color: #285fbd; background: #edf4ff; }
 .conversation-item { display: grid; width: 100%; gap: 5px; padding: 13px 15px; border: 0; border-bottom: 1px solid #f0f2f5; color: #354258; background: white; text-align: left; cursor: pointer; }
 .conversation-item.active { border-left: 3px solid #3474e0; background: #f4f8ff; }
 .conversation-item strong { font-size: 12px; }
+.conversation-item.unread strong { color: #1d2d46; font-weight: 750; }
+.conversation-item .unread-indicator { display: inline-grid; min-width: 17px; height: 17px; place-items: center; margin-left: 6px; padding: 0 4px; border-radius: 999px; color: #fff; background: #3273dd; font-size: 9px; font-weight: 700; }
 .conversation-item span { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-item small { overflow: hidden; color: #929baa; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.channel-badge { display: inline-block !important; width: fit-content; margin: 0 5px 0 0 !important; padding: 3px 6px; border-radius: 999px; color: #53637a !important; background: #eef1f5; font-size: 9px !important; font-weight: 700; line-height: 1.1; }
+.channel-badge.facebook { color: #245bb5 !important; background: #eaf1ff; }
+.channel-badge.instagram { color: #a63776 !important; background: #fff0f7; }
+.channel-badge.whatsapp { color: #18804b !important; background: #e9f8ef; }
+.channel-badge.email { color: #815615 !important; background: #fff5df; }
+.account-label { margin-right: 5px; font-weight: 600; }
+.thread-channel { display: flex; align-items: center; gap: 4px; margin: 4px 0 0; }
+.thread-heading .thread-channel span { margin: 0; }
 .empty-list { padding: 18px; }
+.conversation-pagination { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px; border-top: 1px solid #edf0f4; color: #778397; font-size: 10px; }
+.conversation-pagination button { padding: 6px 8px; border: 1px solid #e4e9f1; border-radius: 6px; color: #43536c; background: #fff; font-size: 10px; cursor: pointer; }
+.conversation-pagination button:disabled { color: #aeb7c4; background: #f7f8fa; cursor: default; }
 .thread-panel { display: flex; min-width: 0; flex-direction: column; overflow: hidden; }
 .thread-heading, .form-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 19px; border-bottom: 1px solid #edf0f4; }
 .thread-heading h2, .form-heading h2 { margin: 0; color: #2c3a50; font-size: 13px; }
@@ -140,6 +164,28 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .settings-panel form { display: grid; gap: 13px; }
 .settings-panel .primary-button { justify-self: start; margin: 0; font-size: 11px; }
 .settings-grid { display: grid; gap: 15px; max-width: 780px; }
+.meta-channel-panel { width: 100%; max-width: 980px; }
+.meta-provider-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.meta-provider-card { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid #e8edf4; border-radius: 12px; background: linear-gradient(160deg, #fff, #fafcff); }
+.meta-provider-top { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 5px; }
+.channel-mark { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; color: #fff; background: #385da8; font-size: 17px; font-weight: 800; }
+.channel-mark.instagram { background: linear-gradient(135deg, #f6a13a, #d54079 56%, #6746b8); }
+.channel-mark.whatsapp { background: #20a665; }
+.meta-provider-card h3 { margin: 3px 0 0; color: #2c3a50; font-size: 12px; }
+.meta-provider-card > p { min-height: 30px; margin: 0; color: #768399; font-size: 10px; line-height: 1.5; }
+.meta-provider-card > .primary-button { width: 100%; margin-top: auto; }
+.connected-account { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border: 1px solid #e8edf4; border-radius: 8px; background: #fff; }
+.pending-account { flex-wrap: wrap; }
+.pending-account > div { flex: 1 1 100%; }
+.pending-account .primary-button { flex: 1; margin: 0; padding: 7px 8px; font-size: 10px; }
+.connected-account strong, .connected-account small { display: block; overflow-wrap: anywhere; }
+.connected-account strong { color: #37455c; font-size: 10px; }
+.connected-account small { margin-top: 3px; color: #7e8999; font-size: 9px; }
+.connected-account .quiet-button { padding: 6px 8px; font-size: 9px; }
+.meta-note { display: block; margin-top: 10px; color: #848fa0; font-size: 10px; line-height: 1.5; }
+.whatsapp-pin-field { display: grid; width: 100%; gap: 5px; color: #526177; font-size: 10px; font-weight: 600; }
+.whatsapp-pin-field input { width: 100%; padding: 8px 9px; border: 1px solid #dde4ee; border-radius: 7px; color: #33445c; background: #fff; font: inherit; font-size: 12px; letter-spacing: .12em; }
+.whatsapp-pin-field small { color: #7e8998; font-size: 9px; font-weight: 400; line-height: 1.4; }
 .billing-panel, .usage-panel { padding: 22px; border: 1px solid #e7ebf1; border-radius: 13px; background: #fff; }
 .billing-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
 .billing-heading h2 { margin: 0; color: #344258; font-size: 14px; }
@@ -173,4 +219,5 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .plan-summary span, .plan-summary small { color: #7e8998; font-size: 11px; }
 .plan-summary strong { color: #27364e; font-size: 14px; text-transform: capitalize; }
 @media (max-width: 900px) { .app-shell { grid-template-columns: 68px minmax(0, 1fr); } .app-sidebar { padding: 13px 7px; } .sidebar-workspace { justify-content: center; padding: 8px 0 17px; } .sidebar-workspace div, .sidebar-bottom div { display: none; } .app-sidebar nav button { justify-content: center; padding: 12px 5px; font-size: 0; } .app-sidebar nav button span { font-size: 17px; } .sidebar-bottom { justify-content: center; flex-wrap: wrap; } .signout-icon { width: 100%; } .app-main { padding: 23px 18px; } .knowledge-grid { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .meta-provider-grid { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .inbox-layout { grid-template-columns: 1fr; } .conversation-list { max-height: 230px; overflow: auto; } .thread-panel { min-height: 500px; } .page-title { align-items: flex-start; flex-direction: column; } .new-conversation-fields, .workspace-metrics, .value-metrics { grid-template-columns: 1fr 1fr; } .new-conversation .full-field { grid-column: auto; } .thread-heading { align-items: flex-start; flex-direction: column; } }

@@ -5,8 +5,8 @@ from app.api.dependencies import CurrentWorkspace, get_current_context
 from app.db import get_db
 from app.models.conversation import Message
 from app.schemas.conversation import DraftFeedback, DraftUpdate, MessageResponse
+from app.services.channel_delivery import deliver_message
 from app.services.conversations import get_open_conversation_for_update
-from app.services.email_delivery import deliver_email_message
 from app.services.tenancy import workspace_message_query
 
 router = APIRouter(prefix="/api/messages", tags=["messages"])
@@ -66,7 +66,7 @@ def send_simulated_draft(
             },
         )
     get_open_conversation_for_update(db, context.workspace.id, message.conversation_id)
-    return deliver_email_message(db, message.id, context.workspace.id)
+    return deliver_message(db, message.id, context.workspace.id)
 
 
 @router.post("/{message_id}/retry-delivery", response_model=MessageResponse)
@@ -89,7 +89,7 @@ def retry_queued_delivery(
             status_code=409,
             detail={"code": "invalid_message_state", "message": "This reply is not queued."},
         )
-    return deliver_email_message(db, message.id, context.workspace.id)
+    return deliver_message(db, message.id, context.workspace.id)
 
 
 @router.post("/{message_id}/feedback", status_code=204)

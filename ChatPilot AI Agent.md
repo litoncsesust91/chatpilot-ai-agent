@@ -30,7 +30,7 @@ The simulated inbox and simulated send flow are useful for building and demos, b
 - **Job to be done:** answer repetitive shipping, returns, and product questions faster without making unsupported promises to customers.
 - **Reason to pay:** ChatPilot AI Agent fits into the merchant's existing support workflow, produces grounded drafts that save measurable time, and makes uncertain cases easy to handle safely.
 - **Validation:** observe target users handling real or representative messages. Track time to first useful draft, accepted/edited/rejected draft rates, escalation quality, and whether users would pay at a tested price. Do not assume the proposed $19 price or draft quotas are validated.
-- **First channel:** choose one channel based on interviews (for example, a support email inbox). Do not build multiple integrations until the first one is useful and reliable.
+- **Omnichannel hypothesis:** small businesses use separate messaging accounts, including Facebook Messenger, Instagram, and WhatsApp. Validate actual usage and workflow with target users. Build a shared inbox with one connector per channel and add connectors incrementally after each workflow is reliable.
 
 ### Plans
 
@@ -274,13 +274,13 @@ Lesson: entitlements come from webhooks, not redirects. Tone affects style only;
 
 Exit check: replaying a webhook is a no-op; portal cancellation downgrades at period end; hitting `/billing/success` directly changes nothing; `PAYMENTS_ENABLED=false` hides billing and keeps the app usable.
 
-### Phase 6 — Real channel and product validation
+### Phase 6 — Omnichannel inbox and product validation
 
-Build: one real support channel chosen from customer interviews; secure message import and human-approved reply delivery; connection status and retry handling; feedback actions for drafts; basic product-value metrics. Keep simulated conversations as a demo mode.
+Build: one inbox for separately connected Facebook Messenger, Instagram, and WhatsApp business accounts, plus the existing email channel; secure account onboarding and token storage; account-aware message import and human-approved replies sent through the source account; visible connection/delivery states and safe retries; draft feedback and product-value metrics. Keep simulated conversations as a demo mode. Roll out connectors incrementally, using target-user evidence to validate each workflow.
 
 Lesson: the product must fit the customer's actual workflow and prove its value before pricing is treated as settled.
 
-Exit check: an invited target user can connect the selected channel, handle a real or consented test message, review and edit a grounded draft, approve delivery, and see failures clearly. Early users can complete the core workflow without developer help; feedback informs the next iteration. Confirm pricing and plan limits with users before opening self-serve paid signup.
+Exit check: invited target users can connect their Facebook, Instagram, and WhatsApp business accounts, handle real or consented messages from one inbox, identify the sending account, review and edit grounded drafts, approve delivery through the original channel, and recover from clear failures without developer help. Pilot evidence shows that the shared inbox reduces effort or response time. Confirm pricing and plan limits with users before opening self-serve paid signup.
 
 ### Phase 7 — Ship
 
@@ -354,7 +354,7 @@ APP_BASE_URL=http://localhost:5173
 
 ## 12. Out of scope for v1
 
-Additional channel integrations beyond the first validated channel, file uploads, invites and seats UI, background job queue, vector embeddings, i18n, audit log, admin panel, SSO, usage-based overage billing, team analytics.
+Advanced channel features beyond text-message support, file uploads, invites and seats UI, background job queue, vector embeddings, i18n, audit log, admin panel, SSO, usage-based overage billing, team analytics.
 
 Each is a natural v2 story. Knowing what you cut is part of the skill.
 
@@ -390,7 +390,7 @@ A stranger can:
 
 1. Sign up and land in a workspace.
 2. Add or import support knowledge.
-3. Receive a message through the first supported real channel and get a grounded draft with validated citations.
+3. Receive a message from a connected channel account and get a grounded draft with validated citations.
 4. Ask something the knowledge does not cover and see the agent escalate.
 5. Review, edit, and approve a reply; confirm that only the human-approved reply is delivered.
 6. Hit the Free limit and see a clear upgrade path.

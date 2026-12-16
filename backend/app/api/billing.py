@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from pydantic import HttpUrl, TypeAdapter
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -10,6 +11,7 @@ from app.services.billing import checkout_url, portal_url, process_webhook
 
 router = APIRouter(tags=["billing"])
 MAX_STRIPE_WEBHOOK_BYTES = 1_000_000
+http_url_adapter = TypeAdapter(HttpUrl)
 
 
 @router.get("/api/billing/status", response_model=BillingStatus)
@@ -35,13 +37,15 @@ def create_checkout(
     context: CurrentWorkspace = Depends(require_owner),
 ) -> CheckoutResponse:
     return CheckoutResponse(
-        url=checkout_url(context.workspace, context.user.email, idempotency_key)
+        url=http_url_adapter.validate_python(
+            checkout_url(context.workspace, context.user.email, idempotency_key)
+        )
     )
 
 
 @router.post("/api/billing/portal", response_model=PortalResponse)
 def create_portal(context: CurrentWorkspace = Depends(require_owner)) -> PortalResponse:
-    return PortalResponse(url=portal_url(context.workspace))
+    return PortalResponse(url=http_url_adapter.validate_python(portal_url(context.workspace)))
 
 
 @router.post("/api/webhooks/stripe")

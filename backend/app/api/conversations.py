@@ -1,8 +1,10 @@
 import time
+from typing import cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.dependencies import CurrentWorkspace, get_current_context
 from app.config import settings
@@ -26,12 +28,8 @@ from app.services.agent_provider import (
     LLMProvider,
     OpenAICompatibleProvider,
 )
-from app.services.conversations import (
-    get_conversation,
-    get_open_conversation_for_update,
-    latest_message,
-)
-from app.services.email_delivery import deliver_email_message
+from app.services.channel_delivery import deliver_message
+from app.services.conversations import get_conversation, get_open_conversation_for_update
 from app.services.faq_search import search_faqs
 from app.services.tenancy import workspace_conversation_query, workspace_message_query
 from app.services.usage import finalize_draft, reserve_draft
@@ -42,6 +40,10 @@ router = APIRouter(prefix="/api/conversations", tags=["conversations"])
 @router.get("", response_model=ConversationPage)
 def list_conversations(
     status: str | None = Query(default=None, pattern="^(open|closed)$"),
+    channel: str | None = Query(
+        default=None, pattern="^(email|facebook|instagram|whatsapp|simulated)$"
+    ),
+    search: str | None = Query(default=None, max_length=120),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     context: CurrentWorkspace = Depends(get_current_context),
@@ -50,34 +52,98 @@ def list_conversations(
     filters = []
     if status:
         filters.append(Conversation.status == status)
-    base = workspace_conversation_query(context.workspace.id)
-    total = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Conversation)
-            .where(Conversation.id.in_(base.with_only_columns(Conversation.id)), *filters)
+    if channel:
+        filters.append(Conversation.channel == channel)
+    if search and search.strip():
+        term = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{term}%"
+        filters.append(
+            or_(
+                Conversation.customer_name.ilike(pattern, escape="\\"),
+                Conversation.subject.ilike(pattern, escape="\\"),
+                select(Message.id)
+                .where(
+                    Message.conversation_id == Conversation.id,
+                    Message.workspace_id == context.workspace.id,
+                    Message.content.ilike(pattern, escape="\\"),
+                )
+                .exists(),
+            )
         )
-        or 0
+    base = workspace_conversation_query(context.workspace.id)
+    counts = db.execute(
+        select(func.count(), func.coalesce(func.sum(Conversation.unread_count), 0))
+        .select_from(Conversation)
+        .where(Conversation.workspace_id == context.workspace.id, *filters)
+    ).one()
+    total = int(counts[0] or 0)
+    unread_total = int(counts[1] or 0)
+    latest_message_content = (
+        select(Message.content)
+        .where(
+            Message.conversation_id == Conversation.id,
+            Message.workspace_id == context.workspace.id,
+        )
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(1)
+        .scalar_subquery()
     )
-    rows = db.scalars(
+    rows = db.execute(
         base.where(*filters)
-        .order_by(Conversation.updated_at.desc(), Conversation.id)
+        .options(selectinload(Conversation.channel_account))
+        .add_columns(latest_message_content.label("latest_message"))
+        .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
-    items = [
-        ConversationSummary(
-            id=row.id,
-            customer_name=row.customer_name,
-            subject=row.subject,
-            status=row.status,
-            channel=row.channel,
-            created_at=row.created_at,
-            latest_message=latest_message(db, row.id, context.workspace.id),
+    items = []
+    for row in rows:
+        conversation = cast(Conversation, row[0])
+        latest_message = cast(str | None, row[1])
+        items.append(
+            ConversationSummary(
+                id=conversation.id,
+                customer_name=conversation.customer_name,
+                subject=conversation.subject,
+                status=conversation.status,
+                channel=conversation.channel,
+                channel_account_id=conversation.channel_account_id,
+                channel_account_name=conversation.channel_account_name,
+                created_at=conversation.created_at,
+                latest_message=latest_message[:240] if latest_message else None,
+                unread_count=conversation.unread_count,
+            )
         )
-        for row in rows
-    ]
-    return ConversationPage(items=items, total=total, page=page, page_size=page_size)
+    return ConversationPage(
+        items=items,
+        total=total,
+        unread_total=unread_total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.post("/{conversation_id}/read", status_code=204)
+def mark_conversation_read(
+    conversation_id: str,
+    context: CurrentWorkspace = Depends(get_current_context),
+    db: Session = Depends(get_db),
+) -> None:
+    result = db.execute(
+        update(Conversation)
+        .where(
+            Conversation.id == conversation_id,
+            Conversation.workspace_id == context.workspace.id,
+        )
+        .values(unread_count=0)
+    )
+    if getattr(result, "rowcount", 0) != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "conversation_not_found", "message": "Conversation not found."},
+        )
+    db.commit()
 
 
 @router.post("", response_model=ConversationDetail, status_code=201)
@@ -143,24 +209,76 @@ def update_conversation(
 def add_human_message(
     conversation_id: str,
     payload: HumanMessageCreate,
+    idempotency_key: str | None = Header(
+        default=None,
+        alias="Idempotency-Key",
+        min_length=16,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    ),
     context: CurrentWorkspace = Depends(get_current_context),
     db: Session = Depends(get_db),
 ) -> Message:
+    content = payload.content.strip()
+    if idempotency_key:
+        existing = _existing_human_reply(
+            db, context.workspace.id, conversation_id, content, idempotency_key
+        )
+        if existing is not None:
+            return existing
     conversation = get_open_conversation_for_update(db, context.workspace.id, conversation_id)
     message = Message(
         conversation_id=conversation.id,
         workspace_id=context.workspace.id,
         role="human",
-        content=payload.content.strip(),
-        status="queued" if conversation.channel == "email" else "sent",
+        content=content,
+        status="sent" if conversation.channel == "simulated" else "queued",
+        idempotency_key=idempotency_key,
     )
     db.add(message)
-    db.flush()
-    if conversation.channel == "email":
-        return deliver_email_message(db, message.id, context.workspace.id)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if idempotency_key:
+            existing = _existing_human_reply(
+                db, context.workspace.id, conversation_id, content, idempotency_key
+            )
+            if existing is not None:
+                return existing
+        raise
+    if conversation.channel != "simulated":
+        return deliver_message(db, message.id, context.workspace.id)
     db.commit()
     db.refresh(message)
     return message
+
+
+def _existing_human_reply(
+    db: Session,
+    workspace_id: str,
+    conversation_id: str,
+    content: str,
+    idempotency_key: str,
+) -> Message | None:
+    existing = db.scalar(
+        workspace_message_query(workspace_id).where(Message.idempotency_key == idempotency_key)
+    )
+    if existing is None:
+        return None
+    if (
+        existing.role != "human"
+        or existing.conversation_id != conversation_id
+        or existing.content != content
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "idempotency_key_reused",
+                "message": "This submission key was already used for a different reply.",
+            },
+        )
+    return existing
 
 
 @router.post("/{conversation_id}/draft", response_model=DraftResultResponse)

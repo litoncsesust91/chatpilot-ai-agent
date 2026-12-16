@@ -127,9 +127,12 @@ def process_resend_event(
             ),
             status="open",
             channel="email",
+            unread_count=1,
         )
         db.add(conversation)
         db.flush()
+    else:
+        conversation.unread_count += 1
     conversation.updated_at = datetime.now(UTC)
     db.add(
         Message(

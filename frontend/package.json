@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types --test src/lib/api.test.js"
+    "test": "node --experimental-strip-types --test src/lib/api.test.js src/lib/inbox.test.js src/lib/channels.test.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",

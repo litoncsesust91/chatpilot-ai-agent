@@ -11,7 +11,7 @@ Configure it as follows:
 1. Push the repository to Git. In Render, create a Docker Web Service and set its root directory to `ChatPilot AI Agent` (the project is nested in the repository). Use the Dockerfile in that directory.
 2. Create a Supabase Free project. Copy its **Session pooler** PostgreSQL connection string from the Supabase Connect panel and set it as Render's `DATABASE_URL`. This app normalizes standard PostgreSQL URLs to its Psycopg 3 driver. Use the session pooler for this long-running web service when a direct connection is unavailable; Supabase describes transaction pooling as the serverless/short-lived connection option. [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
 3. Set `APP_ENV=production`, `COOKIE_SECURE=true`, `APP_BASE_URL` to the Render HTTPS URL, and a generated `SECRET_KEY` in Render's environment settings. Keep `PAYMENTS_ENABLED=false` unless Stripe test credentials and webhook configuration are available.
-4. Render's pre-deploy migration command is only available on paid web services. For this single-instance free demo, set the Docker Command to `sh -c 'alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}'`. This runs the idempotent migration before the app on each start. Use this only for a non-production, single-instance demo; use the one-time release migration described below before scaling or accepting production data. [Render deploy-command limits](https://render.com/docs/deploys).
+4. Render's pre-deploy migration command is only available on paid web services. For this single-instance free demo, set the Docker Command to `sh -c 'alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log'`. This runs the idempotent migration before the app on each start. Use this only for a non-production, single-instance demo; use the one-time release migration described below before scaling or accepting production data. [Render deploy-command limits](https://render.com/docs/deploys).
 5. To test real AI drafts, set `AI_ENABLED=true` and add an OpenAI-compatible provider key. This provider usage is billed separately from hosting. Leave email disconnected until Resend has a verified receiving/sending domain and webhook secret.
 
 The Render service may be asleep when Resend sends a webhook, so inbound message delivery is not dependable on this free setup. Do not use real customer data or rely on it for support operations. Render's own Free Postgres is another demo option, but it expires after 30 days; the Supabase option avoids that specific expiry but still pauses for low activity and has no automatic backups. Railway is an alternative with $5 monthly usage credits, but its Free services sleep when idle and app/database consumption shares those credits. [Railway Free plan](https://docs.railway.com/pricing/plans).
@@ -25,7 +25,7 @@ Configure the service with:
 | Setting | Value |
 |---|---|
 | Runtime | Docker, built from the root `Dockerfile` |
-| Start command | Use the image command (`uvicorn app.main:app ...`) |
+| Start command | Use the image command (`uvicorn app.main:app ... --no-access-log`) |
 | Pre-deploy / release command | `alembic upgrade head` |
 | Readiness path | `/ready` |
 | Liveness path | `/health` |
@@ -42,6 +42,7 @@ Optional integrations remain disabled unless their required server-side keys are
 - AI drafting: `AI_ENABLED=true`, `OPENAI_API_KEY`, and optional `OPENAI_BASE_URL`, `AI_MODEL`, and token cost settings.
 - Stripe billing: `PAYMENTS_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_PRO_MONTHLY` for the test-mode plan. Keep the Stripe success redirect separate from entitlement updates; signed webhooks are authoritative.
 - Resend email: `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `RESEND_FROM_ADDRESS`, and `EMAIL_INBOUND_DOMAIN`. Configure the sender domain and inbound webhook at Resend, and point the webhook at `/api/webhooks/resend`.
+- Meta channels: configure the server-side Meta app, encryption, webhook, callback, and WhatsApp signup settings in `docs/meta-channel-setup.md`. Schedule `python -m app.tasks.refresh_instagram_tokens` to run daily using the same image, database, and `META_TOKEN_ENCRYPTION_KEY`. For Docker Compose, start the optional scheduler with `docker compose --profile maintenance up -d`; it runs the task once a day after the app is healthy. For hosted platforms, configure a daily scheduled job using the deployed image and environment. The task refreshes eligible Instagram tokens within seven days of expiry, uses database leases to prevent overlapping refreshes, and prints aggregate counts only. Expired or revoked tokens still require the account owner to reconnect; test the scheduled run with Meta test accounts before relying on it.
 
 Store values only in the host's secret manager. Do not enable billing or email until each provider endpoint has been verified in its own test environment.
 
@@ -53,7 +54,7 @@ Store values only in the host's secret manager. Do not enable billing or email u
 4. Test an unsupported question and confirm escalation without an invented answer.
 5. If Stripe test mode is enabled, complete checkout using a Stripe test card; verify entitlements change only after a valid webhook. Replay the webhook and confirm it is a no-op. Test cancellation and period-end access.
 6. If Resend is enabled, use a consented test mailbox. Verify inbound signature rejection, duplicate event handling, tenant routing, threading, approved reply delivery, transient retry, and permanent failure visibility.
-7. Confirm request logs contain request IDs and status metadata, not customer message text, prompts, credentials, or email content.
+7. Confirm request logs contain request IDs and status metadata, but no query strings, customer message text, prompts, credentials, or email content. OAuth callback codes and state values arrive in the query string, so keep Uvicorn access logging disabled.
 8. Verify the database backup and restoration process. Review privacy, retention, support, and incident-response procedures before inviting real users.
 
 Record the public URL, deployment commit, migration revision, test results, and any provider-specific deviations in the release notes. A successful staging smoke check is not customer validation and does not validate the proposed $19 price. Complete the interview workflow in `customer-validation.md` before opening self-serve paid signup.

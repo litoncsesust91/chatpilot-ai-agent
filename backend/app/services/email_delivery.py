@@ -51,11 +51,19 @@ def deliver_email_message(
             status_code=409,
             detail={"code": "conversation_closed", "message": "This conversation is closed."},
         )
-    if conversation.channel != "email":
+    if conversation.channel == "simulated":
         message.status = "sent"
         db.commit()
         db.refresh(message)
         return message
+    if conversation.channel != "email":
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "channel_delivery_unavailable",
+                "message": "Reply delivery is not connected for this channel yet.",
+            },
+        )
     if not conversation.customer_email or not resend_ready():
         raise HTTPException(
             status_code=503,

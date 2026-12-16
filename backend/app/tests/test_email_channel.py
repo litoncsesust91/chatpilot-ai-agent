@@ -264,17 +264,26 @@ def test_email_delivery_uses_stable_idempotency_key_for_retry(
         == 200
     )
     conversation = client.get("/api/conversations?status=open").json()["items"][0]
+    assert conversation["unread_count"] == 1
 
     sender = FakeSendProvider([EmailProviderError("email_provider_unavailable", True)])
     monkeypatch.setattr("app.services.email_delivery.ResendEmailProvider", lambda: sender)
     reply = client.post(
         f"/api/conversations/{conversation['id']}/messages",
-        headers=csrf,
+        headers={**csrf, "Idempotency-Key": "email-reply-key-000001"},
         json={"content": "I will check that for you."},
     )
     assert reply.status_code == 201
     assert reply.json()["status"] == "queued"
     message_id = reply.json()["id"]
+    duplicate = client.post(
+        f"/api/conversations/{conversation['id']}/messages",
+        headers={**csrf, "Idempotency-Key": "email-reply-key-000001"},
+        json={"content": "I will check that for you."},
+    )
+    assert duplicate.status_code == 201
+    assert duplicate.json()["id"] == message_id
+    assert len(sender.calls) == 1
     retry = client.post(f"/api/messages/{message_id}/retry-delivery", headers=csrf)
     assert retry.status_code == 200
     assert retry.json()["status"] == "sent"

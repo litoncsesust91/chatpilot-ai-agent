@@ -33,6 +33,14 @@ class Settings(BaseSettings):
     resend_webhook_secret: SecretStr | None = None
     resend_from_address: str | None = None
     email_inbound_domain: str | None = None
+    meta_app_id: str | None = None
+    meta_app_secret: SecretStr | None = None
+    meta_token_encryption_key: SecretStr | None = None
+    meta_callback_url: str | None = None
+    meta_graph_api_version: str = "v27.0"
+    meta_human_agent_enabled: bool = False
+    meta_whatsapp_config_id: str | None = None
+    meta_webhook_verify_token: SecretStr | None = None
     app_base_url: str = "http://localhost:5173"
 
     @field_validator("app_env")
@@ -40,6 +48,30 @@ class Settings(BaseSettings):
     def valid_environment(cls, value: str) -> str:
         if value not in {"development", "test", "production"}:
             raise ValueError("APP_ENV must be development, test, or production")
+        return value
+
+    @field_validator("ai_input_cost_per_million", "ai_output_cost_per_million", mode="before")
+    @classmethod
+    def blank_optional_cost_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator(
+        "openai_api_key",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "resend_api_key",
+        "resend_webhook_secret",
+        "meta_app_secret",
+        "meta_token_encryption_key",
+        "meta_webhook_verify_token",
+        mode="before",
+    )
+    @classmethod
+    def blank_optional_secret_is_unset(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
         return value
 
     @model_validator(mode="after")
@@ -60,7 +92,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # BaseSettings fills required values from settings sources.
 
 
 settings = get_settings()

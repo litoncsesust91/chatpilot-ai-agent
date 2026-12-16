@@ -1,4 +1,8 @@
 from app.models.ai_run import AiRun
+from app.models.channel_account import ChannelAccount
+from app.models.channel_delivery_failure import ChannelDeliveryFailure
+from app.models.channel_oauth_state import ChannelOAuthState
+from app.models.channel_webhook_event import ChannelWebhookEvent
 from app.models.conversation import Conversation, Message
 from app.models.email_channel import EmailChannel
 from app.models.faq import FAQ
@@ -11,6 +15,10 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AiRun",
+    "ChannelAccount",
+    "ChannelDeliveryFailure",
+    "ChannelOAuthState",
+    "ChannelWebhookEvent",
     "Conversation",
     "EmailChannel",
     "FAQ",

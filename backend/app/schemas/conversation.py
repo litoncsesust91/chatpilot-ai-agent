@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ConversationCreate(BaseModel):
@@ -15,6 +15,14 @@ class ConversationUpdate(BaseModel):
 
 class HumanMessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=20_000)
+
+    @field_validator("content")
+    @classmethod
+    def require_nonblank_content(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Reply cannot be blank.")
+        return normalized
 
 
 class DraftUpdate(BaseModel):
@@ -52,13 +60,17 @@ class ConversationSummary(BaseModel):
     subject: str
     status: str
     channel: str
+    channel_account_id: str | None = None
+    channel_account_name: str | None = None
     created_at: datetime
     latest_message: str | None = None
+    unread_count: int = 0
 
 
 class ConversationPage(BaseModel):
     items: list[ConversationSummary]
     total: int
+    unread_total: int
     page: int
     page_size: int
 
@@ -70,7 +82,10 @@ class ConversationDetail(BaseModel):
     customer_name: str
     customer_email: str | None
     channel: str
+    channel_account_id: str | None = None
+    channel_account_name: str | None = None
     subject: str
     status: str
+    unread_count: int = 0
     created_at: datetime
     messages: list[MessageResponse]

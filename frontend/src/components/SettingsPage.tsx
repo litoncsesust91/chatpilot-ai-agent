@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../lib/api";
 import BillingPanel from "./BillingPanel";
 import EmailChannelPanel from "./EmailChannelPanel";
+import MetaChannelsPanel from "./MetaChannelsPanel";
 
 type Run = {
   id: string;
@@ -82,6 +83,7 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
           <div className="plan-summary"><span>Current plan</span><strong>{plan}</strong><small>{usage.drafts_used} of {usage.draft_limit} AI drafts used this month</small></div>
         </section>
         <EmailChannelPanel owner={workspace.role === "owner"} />
+        <MetaChannelsPanel owner={workspace.role === "owner"} />
         <BillingPanel />
         <section className="panel usage-panel">
           <div className="billing-heading"><div><h2>Product value this period</h2><p>Use these workflow signals to assess whether ChatPilot saves support time.</p></div></div>

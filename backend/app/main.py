@@ -107,10 +107,13 @@ def create_app() -> FastAPI:
     from app.api.auth import mobile_router as mobile_auth_router
     from app.api.auth import router as auth_router
     from app.api.billing import router as billing_router
+    from app.api.channel_accounts import router as channel_accounts_router
+    from app.api.channel_oauth import router as channel_oauth_router
     from app.api.conversations import router as conversations_router
     from app.api.email_channels import router as email_channels_router
     from app.api.faqs import router as faqs_router
     from app.api.messages import router as messages_router
+    from app.api.meta_webhook import router as meta_webhook_router
     from app.api.resend_webhook import router as resend_webhook_router
     from app.api.usage import router as usage_router
     from app.api.workspace import router as workspace_router
@@ -118,15 +121,44 @@ def create_app() -> FastAPI:
     application.include_router(auth_router)
     application.include_router(mobile_auth_router)
     application.include_router(billing_router)
+    application.include_router(channel_accounts_router)
+    application.include_router(channel_oauth_router)
     application.include_router(faqs_router)
     application.include_router(conversations_router)
     application.include_router(workspace_router)
     application.include_router(messages_router)
+    application.include_router(meta_webhook_router)
     application.include_router(email_channels_router)
     application.include_router(resend_webhook_router)
     application.include_router(usage_router)
 
     static_root = Path(__file__).resolve().parent / "static"
+
+    @application.get("/privacy", include_in_schema=False)
+    def serve_privacy_policy() -> FileResponse:
+        policy_page = static_root / "privacy.html"
+        if not policy_page.is_file():
+            policy_page = (
+                Path(__file__).resolve().parents[2] / "frontend" / "public" / "privacy.html"
+            )
+        if not policy_page.is_file():
+            raise HTTPException(status_code=404, detail="Privacy policy not found")
+        return FileResponse(policy_page, media_type="text/html")
+
+    @application.get("/data-deletion", include_in_schema=False)
+    def serve_data_deletion_instructions() -> FileResponse:
+        instructions_page = static_root / "data-deletion.html"
+        if not instructions_page.is_file():
+            instructions_page = (
+                Path(__file__).resolve().parents[2]
+                / "frontend"
+                / "public"
+                / "data-deletion.html"
+            )
+        if not instructions_page.is_file():
+            raise HTTPException(status_code=404, detail="Data deletion instructions not found")
+        return FileResponse(instructions_page, media_type="text/html")
+
     if (static_root / "index.html").is_file():
         application.mount("/assets", StaticFiles(directory=static_root / "assets"), name="assets")
 

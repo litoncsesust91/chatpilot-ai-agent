@@ -17,7 +17,7 @@ services:
     build: .
     # Local single-instance convenience. Production should run this migration
     # once as a release step before starting or scaling app instances.
-    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port $${PORT:-8000}"]
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port $${PORT:-8000} --no-access-log"]
     environment:
       APP_ENV: ${APP_ENV:-development}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
@@ -36,6 +36,14 @@ services:
       RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
       RESEND_FROM_ADDRESS: ${RESEND_FROM_ADDRESS:-}
       EMAIL_INBOUND_DOMAIN: ${EMAIL_INBOUND_DOMAIN:-}
+      META_APP_ID: ${META_APP_ID:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
+      META_CALLBACK_URL: ${META_CALLBACK_URL:-}
+      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v27.0}
+      META_HUMAN_AGENT_ENABLED: ${META_HUMAN_AGENT_ENABLED:-false}
+      META_WHATSAPP_CONFIG_ID: ${META_WHATSAPP_CONFIG_ID:-}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
     ports:
       - "8000:8000"
     depends_on:
@@ -47,6 +55,20 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    restart: unless-stopped
+
+  instagram-token-refresh:
+    build: .
+    profiles: ["maintenance"]
+    command: ["sh", "-c", "while true; do python -m app.tasks.refresh_instagram_tokens; sleep 86400; done"]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DATABASE_URL: postgresql+psycopg://chatpilot:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/chatpilot
+      META_TOKEN_ENCRYPTION_KEY: ${META_TOKEN_ENCRYPTION_KEY:-}
+    depends_on:
+      app:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

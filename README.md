@@ -17,7 +17,7 @@ ChatPilot AI Agent is a Python and React SaaS starter for human-reviewed, FAQ-gr
 ## Quick start
 
 1. Copy `.env.example` to `.env` and set a random `SECRET_KEY` of at least 32 characters.
-2. In `backend/`, run `uv sync --extra dev`, then `uv run alembic upgrade head` and `uv run uvicorn app.main:app --reload`.
+2. In `backend/`, run `uv sync --extra dev`, then `uv run alembic upgrade head` and `uv run uvicorn app.main:app --reload --no-access-log`.
 3. In `frontend/`, run `npm install` and `npm run dev`.
 4. Open `http://localhost:5173`. The Vite server proxies `/api` to the backend on port 8000.
 
@@ -29,7 +29,7 @@ Set `SECRET_KEY` in `.env`, then run `docker compose up --build`. Compose starts
 
 For production, set `APP_ENV=production`, `COOKIE_SECURE=true`, a strong unique `SECRET_KEY`, managed PostgreSQL, and `APP_BASE_URL` to the HTTPS site origin. Add provider keys only through the hosting platform's secret manager. Run `alembic upgrade head` as a single release/deploy migration before starting or scaling application instances; do not run migrations in every replica. `/health` checks process availability and `/ready` checks database connectivity. Configure the hosting platform to use `/ready` as its readiness probe.
 
-The Docker image contains the UI and API in one service. Phase 6 includes a provisional Resend email channel with signed inbound webhooks, tenant routing, human-approved replies, bounded retries, and basic product-value feedback. Interviews must confirm the channel and pricing before launch. Phase 7's public deployment and live smoke checks need a hosting account and credentials. See `docs/phase-status.md`.
+The Docker image contains the UI and API in one service. Phase 6 implements a shared inbox with separate Facebook Messenger, Instagram, and WhatsApp business accounts, plus the provisional Resend email connector. Meta callbacks, App Review/Tech Provider onboarding, consented live channel checks, and target-user validation are still required; the implementation is not evidence of demand or production readiness. Use `docs/omnichannel-inbox-plan.md` for the product objective, `docs/customer-validation.md` to recruit and interview target users, and `docs/phase-6-pilot-guide.md` to compare the real workflow. Phase 7's public deployment and live smoke checks need a hosting account and credentials. See `docs/phase-status.md`.
 
 ## Validation commands
 
@@ -40,6 +40,7 @@ From `frontend/`: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run 
 See `docs/phase-status.md` for phase scope and implementation status.
 See `docs/deployment.md` for the production release and smoke-check runbook.
 See `docs/email-channel.md` for provisional Resend setup, retry behavior, and data limitations.
+See `docs/meta-channel-setup.md` for Meta configuration, permissions, and test-account setup.
 See `docs/customer-validation.md` for the interview and consented prototype workflow.
 
 ## Android mobile app

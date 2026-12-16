@@ -1,29 +1,42 @@
 # Customer validation guide
 
-Phase 6 is not complete until target users validate the channel and workflow. The email integration is a provisional implementation assumption, not evidence of demand.
+Phase 6 is not complete until target users confirm that the shared inbox solves a real problem and is easier to use than switching between channel apps. Email is a provisional integration assumption, not evidence of demand. Use this guide to learn which channels to prioritize; use the [Phase 6 pilot guide](phase-6-pilot-guide.md) to observe the connected workflow.
+
+## Who to talk to
+
+Recruit small-business owners or staff who personally answer customer messages. Include different business types and channel mixes. Ask which channels they use before inviting them; do not require them to use all three Meta channels or imply that ChatPilot already supports every workflow they need.
+
+### Invitation draft
+
+> I’m researching how small businesses handle customer questions across messaging apps. Would you be willing to spend about 30 minutes describing your current process and, if it fits your channels, trying a test inbox workflow? This is product research, not a sales call. You can skip any question or stop at any time. We will use test conversations and won’t ask for your passwords or real customer message content.
+
+Only schedule a prototype session with someone who agrees to use test accounts or explicitly consents to any real account activity. Do not contact people on the user's behalf from this draft.
 
 ## Interview outline
 
-Talk with people who handle support for small online businesses. Ask about their current behavior before showing ChatPilot:
+Talk about current behavior before showing ChatPilot. Ask for a recent example rather than a hypothetical preference:
 
-1. What support channels do customers use most, and where do messages get missed?
-2. Walk through the last support question that took longer than expected.
-3. How do you find the policy or order information needed to answer it?
-4. What kinds of answers need a second person's approval?
-5. How many support messages do you handle in a normal week, and how much time do they take?
-6. Which parts would you trust software to draft? Which parts should always stay manual?
-7. What support tools or services do you pay for today, and what would need to improve to replace or add one?
+1. Which channels do customers use to contact your business? Which accounts or apps do you check during a normal workday?
+2. Think about the last customer message you almost missed or answered late. Where did it arrive, and what happened?
+3. Walk me through how you find a message, decide who should reply, and send the answer today.
+4. How often do you switch between apps? What makes it difficult to find the right conversation or account?
+5. What kinds of messages need a second person's review, and what do you do when delivery fails?
+6. About how many customer messages do you handle in a typical week? Use a rough range if you prefer.
+7. What tools do you pay for or already use for support? What would an alternative need to improve before you would use it?
+8. What would make you return to a shared inbox on your next workday? What would make you stop using it?
 
-Ask permission before recording notes or quotations. Do not request real customer message content during an interview.
+Ask permission before recording notes or quotations. Do not request credentials or real customer message contents. Separate observed behavior from opinions and do not interpret polite interest as demand.
 
-## Consented prototype session
+## Prototype session
 
-Use a synthetic or explicitly consented test email. Ask the participant to connect their mailbox using the forwarding address, add one relevant FAQ, review an AI draft, edit it, and approve delivery. Observe without coaching. Record setup completion, time to complete the task, edits made, whether citations were useful, whether the user noticed escalation and delivery states, and any point where they needed developer help.
+After the interview, invite a consented participant to use their own device with test business and customer accounts. Compare the same find-and-reply task in their usual apps and ChatPilot. Do not coach unless they are stuck; record where help is needed. Confirm which channels and account types they actually want to connect before choosing a test flow.
 
-Do not send live customer messages or upload customer data without the participant's consent and an agreed privacy notice. AI drafting sends conversation text to the configured model provider; explain that before the test.
+Observe account connection, conversation discovery, source-account recognition, reply delivery, and recovery from a controlled delivery problem. Record task completion, elapsed time, assistance, uncertainty, and whether they would use ChatPilot the next workday. Do not send live messages without explicit consent and a separate test recipient. Explain that AI drafting sends conversation text to the configured model provider before testing AI features.
+
+See [the Phase 6 pilot guide](phase-6-pilot-guide.md) for the task script, comparison method, scorecard, and decision criteria. Keep research notes de-identified and access-limited.
 
 ## Interview record
 
-For each session, record the date, participant role/business type, current channel, approximate weekly support volume, current workflow and tools, the most costly problem, prototype task outcome, requested changes, current support spending, price reaction, and follow-up permission. Separate observed behavior from opinions and avoid treating a small convenience sample as market-wide evidence.
+For each participant, record the date, participant code, role/business type, channels used today, approximate weekly message volume, current workflow, the most costly problem, prototype task outcome (if run), requested changes, current support spending, price reaction, and permission for follow-up. Avoid names, credentials, customer details, and message content unless strictly needed and explicitly consented.
 
-Summarize which channel users already rely on, what parts of the workflow saved time, how often they trusted/edit/escalated drafts, and what price/limit changes participants asked for. Use that evidence to retain or replace the provisional email integration and revisit the proposed $19/month Pro price before enabling self-serve paid signup.
+Summarize the channel mix actually observed, the frequency and cost of app switching, task completion and time, help needed, account-routing confidence, delivery recovery, return intent, and objections. Report the number and type of participants and any failures. Use this evidence to select or change the first supported channel and revisit the proposed pricing before making a paid offer.

@@ -20,9 +20,10 @@ def list_faqs(
 ) -> FAQPage:
     base = workspace_faq_query(context.workspace.id)
     total = count_faqs(db, context.workspace.id)
-    items = db.scalars(
+    rows = db.scalars(
         base.order_by(FAQ.created_at.desc(), FAQ.id).offset((page - 1) * page_size).limit(page_size)
     ).all()
+    items = [FAQResponse.model_validate(row) for row in rows]
     return FAQPage(items=items, total=total, page=page, page_size=page_size)
 
 

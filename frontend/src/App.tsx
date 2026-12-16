@@ -23,7 +23,7 @@ export default function App() {
         </div>
         <AuthForm onAuthenticated={() => setAuthenticated(true)} />
       </section>}
-      <footer>Private by design · Human-approved replies · Workspace-scoped data</footer>
+      <footer>Private by design · Human-approved replies · Workspace-scoped data · <a href="/privacy">Privacy policy</a> · <a href="/data-deletion">Delete data</a></footer>
     </main>
   );
 }
