@@ -20,6 +20,7 @@ from app.models.conversation import Conversation, Message
 from app.models.email_channel import EmailChannel
 from app.models.webhook_event import WebhookEvent
 from app.schemas.resend import ResendWebhookEvent
+from app.services.auto_acknowledgments import schedule_auto_acknowledgment
 from app.services.resend_email import EmailProviderError, ResendEmailProvider
 
 MAX_WEBHOOK_BYTES = 1_000_000
@@ -134,16 +135,18 @@ def process_resend_event(
     else:
         conversation.unread_count += 1
     conversation.updated_at = datetime.now(UTC)
-    db.add(
-        Message(
-            conversation_id=conversation.id,
-            workspace_id=channel.workspace_id,
-            role="customer",
-            content=body,
-            status="sent",
-            external_message_id=external_id,
-        )
+    customer_message = Message(
+        conversation_id=conversation.id,
+        workspace_id=channel.workspace_id,
+        role="customer",
+        content=body,
+        status="sent",
+        external_message_id=external_id,
     )
+    db.add(customer_message)
+    db.flush()
+    conversation.last_customer_message_at = datetime.now(UTC)
+    schedule_auto_acknowledgment(db, conversation, customer_message)
     channel.last_received_at = datetime.now(UTC)
     return _commit_event(db, imported=True, event_key=event_key)
 

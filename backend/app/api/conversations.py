@@ -1,4 +1,5 @@
 import time
+from datetime import UTC, datetime
 from typing import cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -28,6 +29,7 @@ from app.services.agent_provider import (
     LLMProvider,
     OpenAICompatibleProvider,
 )
+from app.services.auto_acknowledgments import schedule_auto_acknowledgment
 from app.services.channel_delivery import deliver_message
 from app.services.conversations import get_conversation, get_open_conversation_for_update
 from app.services.faq_search import search_faqs
@@ -157,18 +159,20 @@ def create_simulated_conversation(
         customer_name=payload.customer_name.strip(),
         subject=payload.subject.strip(),
         status="open",
+        last_customer_message_at=datetime.now(UTC),
     )
     db.add(conversation)
     db.flush()
-    db.add(
-        Message(
-            conversation_id=conversation.id,
-            workspace_id=context.workspace.id,
-            role="customer",
-            content=payload.first_message.strip(),
-            status="sent",
-        )
+    customer_message = Message(
+        conversation_id=conversation.id,
+        workspace_id=context.workspace.id,
+        role="customer",
+        content=payload.first_message.strip(),
+        status="sent",
     )
+    db.add(customer_message)
+    db.flush()
+    schedule_auto_acknowledgment(db, conversation, customer_message)
     db.commit()
     return get_conversation(db, context.workspace.id, conversation.id)
 

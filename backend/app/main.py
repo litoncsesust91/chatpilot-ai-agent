@@ -1,4 +1,7 @@
+import asyncio
 import hmac
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
@@ -13,8 +16,26 @@ from app.config import settings
 from app.request_logging import log_request, start_request_timer
 
 
+@asynccontextmanager
+async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+    if settings.app_env == "test":
+        yield
+        return
+    from app.tasks.send_auto_acknowledgments import run_worker
+
+    worker = asyncio.create_task(run_worker(), name="automatic-acknowledgment-worker")
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+
+
 def create_app() -> FastAPI:
-    application = FastAPI(title="ChatPilot AI Agent", version="0.1.0")
+    application = FastAPI(
+        title="ChatPilot AI Agent", version="0.1.0", lifespan=lifespan
+    )
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.app_base_url],

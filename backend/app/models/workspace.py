@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -18,6 +18,10 @@ class Workspace(Base):
             "tone_preset IN ('professional', 'friendly', 'concise')",
             name="ck_workspaces_tone_preset",
         ),
+        CheckConstraint(
+            "auto_ack_delay_seconds IS NULL OR auto_ack_delay_seconds BETWEEN 15 AND 86400",
+            name="ck_workspaces_auto_ack_delay",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -26,6 +30,9 @@ class Workspace(Base):
     tone_preset: Mapped[str] = mapped_column(
         String(20), default="professional", server_default="professional", nullable=False
     )
+    auto_ack_enabled: Mapped[bool | None] = mapped_column(Boolean)
+    auto_ack_delay_seconds: Mapped[int | None] = mapped_column()
+    auto_ack_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )

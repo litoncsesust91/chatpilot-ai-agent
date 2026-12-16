@@ -10,6 +10,7 @@ from app.models.channel_account import ChannelAccount
 from app.models.channel_delivery_failure import ChannelDeliveryFailure
 from app.models.channel_webhook_event import ChannelWebhookEvent
 from app.models.conversation import Conversation, Message
+from app.services.auto_acknowledgments import schedule_auto_acknowledgment
 
 MAX_MESSAGE_CHARS = 20_000
 DELIVERY_FAILURE_TTL = timedelta(minutes=10)
@@ -417,16 +418,17 @@ def _import_message(db: Session, provider: str, event: dict[str, str]) -> bool:
                     ad_window_started = conversation.meta_click_to_message_started_at
                     if ad_window_started is None or _as_utc(ad_window_started) < message_at:
                         conversation.meta_click_to_message_started_at = message_at
-            db.add(
-                Message(
-                    conversation_id=conversation.id,
-                    workspace_id=account.workspace_id,
-                    role="customer",
-                    content=event["text"][:MAX_MESSAGE_CHARS],
-                    status="sent",
-                    external_message_id=event["message_id"][:998],
-                )
+            customer_message = Message(
+                conversation_id=conversation.id,
+                workspace_id=account.workspace_id,
+                role="customer",
+                content=event["text"][:MAX_MESSAGE_CHARS],
+                status="sent",
+                external_message_id=event["message_id"][:998],
             )
+            db.add(customer_message)
+            db.flush()
+            schedule_auto_acknowledgment(db, conversation, customer_message)
             account.last_received_at = now
         return True
     except IntegrityError:

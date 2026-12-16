@@ -15,7 +15,15 @@ type Run = {
 };
 
 type Props = {
-  workspace: { name: string; role: string; tone_preset: string };
+  workspace: {
+    name: string;
+    role: string;
+    tone_preset: string;
+    auto_ack_use_defaults: boolean;
+    auto_ack_enabled: boolean;
+    auto_ack_delay_seconds: number;
+    auto_ack_message: string;
+  };
   plan: string;
   usage: {
     drafts_used: number;
@@ -33,27 +41,70 @@ type Props = {
 export default function SettingsPage({ workspace, plan, usage }: Props) {
   const [name, setName] = useState(workspace.name);
   const [tonePreset, setTonePreset] = useState(workspace.tone_preset);
+  const [autoAckUseDefaults, setAutoAckUseDefaults] = useState(workspace.auto_ack_use_defaults);
+  const [autoAckEnabled, setAutoAckEnabled] = useState(workspace.auto_ack_enabled);
+  const [autoAckDelay, setAutoAckDelay] = useState(workspace.auto_ack_delay_seconds);
+  const [autoAckMessage, setAutoAckMessage] = useState(workspace.auto_ack_message);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setName(workspace.name);
     setTonePreset(workspace.tone_preset);
-  }, [workspace.name, workspace.tone_preset]);
+    setAutoAckUseDefaults(workspace.auto_ack_use_defaults);
+    setAutoAckEnabled(workspace.auto_ack_enabled);
+    setAutoAckDelay(workspace.auto_ack_delay_seconds);
+    setAutoAckMessage(workspace.auto_ack_message);
+  }, [
+    workspace.name,
+    workspace.tone_preset,
+    workspace.auto_ack_use_defaults,
+    workspace.auto_ack_enabled,
+    workspace.auto_ack_delay_seconds,
+    workspace.auto_ack_message,
+  ]);
 
   async function saveWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSaved(false);
+    if (!autoAckUseDefaults && new TextEncoder().encode(autoAckMessage).length > 1000) {
+      setError("Acknowledgment message must be 1,000 UTF-8 bytes or fewer.");
+      return;
+    }
     try {
-      const body: { name: string; tone_preset?: string } = { name };
+      const body: {
+        name: string;
+        tone_preset?: string;
+        auto_ack_use_defaults?: boolean;
+        auto_ack_enabled?: boolean | null;
+        auto_ack_delay_seconds?: number | null;
+        auto_ack_message?: string | null;
+      } = { name };
       if (plan === "pro") body.tone_preset = tonePreset;
-      const result = await api<{ name: string; tone_preset: string }>("/api/workspace", {
+      if (workspace.role === "owner") {
+        body.auto_ack_use_defaults = autoAckUseDefaults;
+        body.auto_ack_enabled = autoAckUseDefaults ? null : autoAckEnabled;
+        body.auto_ack_delay_seconds = autoAckUseDefaults ? null : autoAckDelay;
+        body.auto_ack_message = autoAckUseDefaults ? null : autoAckMessage;
+      }
+      const result = await api<{
+        name: string;
+        tone_preset: string;
+        auto_ack_use_defaults: boolean;
+        auto_ack_enabled: boolean;
+        auto_ack_delay_seconds: number;
+        auto_ack_message: string;
+      }>("/api/workspace", {
         method: "PATCH",
         body: JSON.stringify(body),
       });
       setName(result.name);
       setTonePreset(result.tone_preset);
+      setAutoAckUseDefaults(result.auto_ack_use_defaults);
+      setAutoAckEnabled(result.auto_ack_enabled);
+      setAutoAckDelay(result.auto_ack_delay_seconds);
+      setAutoAckMessage(result.auto_ack_message);
       setSaved(true);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Could not save workspace settings.");
@@ -77,7 +128,15 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
               <option value="concise">Concise</option>
             </select></label>
             {plan !== "pro" && <small className="billing-disabled">Tone presets are a Pro feature. The professional tone remains active on Free.</small>}
-            <button className="primary-button">Save changes</button>
+            <div className="form-heading"><h2>Automatic acknowledgment</h2></div>
+            <p className="billing-disabled">Send a configurable receipt message if no reply has been sent after the selected wait time.</p>
+            {workspace.role === "owner" ? <>
+              <label className="checkbox-label"><input type="checkbox" checked={autoAckUseDefaults} onChange={(event) => setAutoAckUseDefaults(event.target.checked)} />Use platform admin defaults</label>
+              <label className="checkbox-label"><input type="checkbox" checked={autoAckEnabled} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckEnabled(event.target.checked)} />Enable automatic acknowledgment</label>
+              <label>Wait time (seconds)<input type="number" min={15} max={86400} step={1} value={autoAckDelay} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckDelay(Number(event.target.value))} required /></label>
+              <label>Acknowledgment message<textarea value={autoAckMessage} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckMessage(event.target.value)} maxLength={1000} rows={3} required /></label>
+            </> : <small className="billing-disabled">Only a workspace owner can change automatic acknowledgment settings.</small>}
+            <button className="primary-button" disabled={workspace.role !== "owner"}>Save changes</button>
             {saved && <span className="form-success" role="status">Settings saved.</span>}
           </form>
           <div className="plan-summary"><span>Current plan</span><strong>{plan}</strong><small>{usage.drafts_used} of {usage.draft_limit} AI drafts used this month</small></div>

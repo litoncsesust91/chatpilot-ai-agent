@@ -13,7 +13,7 @@ export default function App() {
       <header className="brand"><span className="brand-mark">C</span><span>ChatPilot</span></header>
       {authenticated === null ? <section className="welcome-card"><p className="intro">Loading your workspace…</p></section> : authenticated ? <Dashboard onLogout={() => setAuthenticated(false)} /> : <section className="welcome-card">
         <p className="eyebrow">CUSTOMER SUPPORT, WITH A HUMAN IN CONTROL</p>
-        <h1>Good support starts with the right context.</h1>
+        <h1>Better support starts with the right context.</h1>
         <p className="intro">ChatPilot prepares grounded reply drafts from your support knowledge. You review every answer before it goes to a customer.</p>
         <div className="status-row"><span className="status-dot" /> Learning MVP foundation is ready</div>
         <div className="feature-grid">

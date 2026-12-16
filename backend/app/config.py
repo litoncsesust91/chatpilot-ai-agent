@@ -23,6 +23,17 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = Field(default=30, ge=1, le=120)
     ai_run_timeout_seconds: int = Field(default=60, ge=5, le=180)
     ai_max_steps: int = Field(default=3, ge=1, le=5)
+    auto_ack_default_enabled: bool = True
+    auto_ack_default_delay_seconds: int = Field(default=60, ge=15, le=86_400)
+    auto_ack_default_message: str = Field(
+        default=(
+            "Thanks for reaching out! We’ve received your message and will get back to you "
+            "as soon as we can."
+        ),
+        min_length=1,
+        max_length=1000,
+    )
+    auto_ack_poll_seconds: int = Field(default=5, ge=1, le=60)
     ai_input_cost_per_million: float | None = Field(default=None, ge=0)
     ai_output_cost_per_million: float | None = Field(default=None, ge=0)
     payments_enabled: bool = False
@@ -56,6 +67,14 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("auto_ack_default_message")
+    @classmethod
+    def validate_auto_ack_default_message(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized or len(normalized.encode("utf-8")) > 1000:
+            raise ValueError("AUTO_ACK_DEFAULT_MESSAGE must be 1–1,000 UTF-8 bytes")
+        return normalized
 
     @field_validator(
         "openai_api_key",

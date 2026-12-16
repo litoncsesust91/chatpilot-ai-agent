@@ -6,7 +6,7 @@ import SettingsPage from "./SettingsPage";
 
 type MeResponse = {
   user: { id: string; email: string; name: string };
-  workspace: { id: string; name: string; role: string; tone_preset: string };
+  workspace: { id: string; name: string; role: string; tone_preset: string; auto_ack_use_defaults: boolean; auto_ack_enabled: boolean; auto_ack_delay_seconds: number; auto_ack_message: string };
   plan: string;
   usage: { drafts_used: number; drafts_reserved?: number; draft_limit: number; recent_runs?: { id: string; model: string; status: string; prompt_tokens: number | null; completion_tokens: number | null; cost_usd: number | null; latency_ms: number | null; created_at: string }[] };
 };

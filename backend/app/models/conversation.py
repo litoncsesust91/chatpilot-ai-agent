@@ -136,6 +136,9 @@ class Message(Base):
     delivery_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ai_run_id: Mapped[str | None] = mapped_column(ForeignKey("ai_runs.id", ondelete="SET NULL"))
     feedback: Mapped[str | None] = mapped_column(String(20))
+    is_automatic_ack: Mapped[bool] = mapped_column(
+        default=False, server_default="false", nullable=False
+    )
     citations: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False

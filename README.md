@@ -19,17 +19,19 @@ ChatPilot AI Agent is a Python and React SaaS starter for human-reviewed, FAQ-gr
 1. Copy `.env.example` to `.env` and set a random `SECRET_KEY` of at least 32 characters.
 2. In `backend/`, run `uv sync --extra dev`, then `uv run alembic upgrade head` and `uv run uvicorn app.main:app --reload --no-access-log`.
 3. In `frontend/`, run `npm install` and `npm run dev`.
-4. Open `http://localhost:5173`. The Vite server proxies `/api` to the backend on port 8000.
+4. Open `http://localhost:5173`. The Vite server proxies `/api` to the backend on port 8000. The backend starts its acknowledgment worker automatically.
 
 AI and payments are disabled by default. With AI disabled, draft generation uses a scripted fake model only in development/tests and returns a clear configuration error elsewhere. Never use a development secret or SQLite for a public production deployment.
 
 ## Docker Compose
 
-Set `SECRET_KEY` in `.env`, then run `docker compose up --build`. Compose starts PostgreSQL, waits for its health check, applies migrations, and serves the built React app and API at `http://localhost:8000`. Do not scale multiple app replicas while they run startup migrations; production deployments should use the platform's single release-migration step before starting or scaling web instances.
+Set `SECRET_KEY` in `.env`, then run `docker compose up --build`. Compose starts PostgreSQL, applies migrations, serves the built React app and API at `http://localhost:8000`, and runs the delayed-acknowledgment worker. Do not scale multiple app replicas while they run startup migrations; production deployments should use the platform's single release-migration step before starting or scaling web instances.
 
 For production, set `APP_ENV=production`, `COOKIE_SECURE=true`, a strong unique `SECRET_KEY`, managed PostgreSQL, and `APP_BASE_URL` to the HTTPS site origin. Add provider keys only through the hosting platform's secret manager. Run `alembic upgrade head` as a single release/deploy migration before starting or scaling application instances; do not run migrations in every replica. `/health` checks process availability and `/ready` checks database connectivity. Configure the hosting platform to use `/ready` as its readiness probe.
 
 The Docker image contains the UI and API in one service. Phase 6 implements a shared inbox with separate Facebook Messenger, Instagram, and WhatsApp business accounts, plus the provisional Resend email connector. Meta callbacks, App Review/Tech Provider onboarding, consented live channel checks, and target-user validation are still required; the implementation is not evidence of demand or production readiness. Use `docs/omnichannel-inbox-plan.md` for the product objective, `docs/customer-validation.md` to recruit and interview target users, and `docs/phase-6-pilot-guide.md` to compare the real workflow. Phase 7's public deployment and live smoke checks need a hosting account and credentials. See `docs/phase-status.md`.
+
+The automatic acknowledgment feature stores delayed jobs in PostgreSQL. The backend starts the worker automatically, including in Docker Compose and hosted deployments. Platform defaults are set with `AUTO_ACK_DEFAULT_*`; workspace owners can override or inherit them in Settings.
 
 ## Validation commands
 

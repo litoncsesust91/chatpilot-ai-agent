@@ -1,6 +1,6 @@
 # Meta channel setup
 
-Use this guide to configure Facebook Messenger, Instagram Messaging, or WhatsApp for a deployed ChatPilot instance. Meta callbacks require a public HTTPS URL. Keep all app secrets and tokens in the deployment secret store; never commit them to `.env` or source control.
+Use this guide to configure Facebook Messenger, Instagram Messaging, or WhatsApp for a deployed ChatPilot instance. Meta callbacks require a public HTTPS URL. Keep secrets in `.env` only for local development and in the deployment's secret environment settings; never commit `.env` or secrets to source control.
 
 ## Configure ChatPilot
 
@@ -19,6 +19,30 @@ Set these server environment variables:
 
 The channel settings screen enables Meta connection only when the app credentials, callback URL, valid token-encryption key, and webhook verification token are present. WhatsApp also requires its Embedded Signup configuration ID. These readiness indicators confirm deployment configuration only; they do not confirm Meta app review, permissions, webhook delivery, or a successful live conversation.
 
+## Where each value comes from
+
+- `META_APP_ID`: Meta App Dashboard > **App settings > Basic**. Copy the App ID.
+- `META_APP_SECRET`: same page. Reveal and copy **App secret**. Keep it private; if it is exposed, reset it in Meta and update every deployment using it.
+- `META_TOKEN_ENCRYPTION_KEY`: generate this yourself; Meta does not issue it. Keep it stable after connecting accounts because stored Meta tokens depend on it.
+- `META_WHATSAPP_CONFIG_ID`: Meta App Dashboard > **Facebook Login for Business > Configurations**. Create a v4 Embedded Signup configuration for the WhatsApp Cloud API product and copy its configuration ID. It is only needed for WhatsApp. Meta's current v4 guide describes configuration creation and the required product permissions.
+- `META_WEBHOOK_VERIFY_TOKEN`: generate this yourself; Meta does not issue it. Enter the same value in the Meta Webhooks setup and the server environment. Meta uses it to verify the callback endpoint.
+
+Generate the encryption key in PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).Replace('+','-').Replace('/','_')
+```
+
+Keep the trailing `=` padding in this encryption key. Do not use the `secrets.token_urlsafe` output below for `META_TOKEN_ENCRYPTION_KEY`; that command is only for the separate webhook verification token.
+
+Generate a separate webhook verification token in PowerShell:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Put these values in the ignored local `.env` for development and in the deployed service's secret environment settings (for example, Render's **Environment** page). Do not commit `.env`, paste secrets into chat, or put them in `.env.example`. Set the app's **App secret** as `META_APP_SECRET`; set the generated verify token in both `META_WEBHOOK_VERIFY_TOKEN` and the Webhooks product's **Verify Token** field. The webhook callback is `https://<your-domain>/api/webhooks/meta`; it is different from the OAuth callback.
+
 For Meta's app details, use these deployed public URLs:
 
 - Privacy policy: `https://<your-domain>/privacy`
@@ -33,12 +57,6 @@ Both pages are served as standalone HTML without requiring a ChatPilot login. Th
 - The API version selectors should match `META_GRAPH_API_VERSION` (`v27.0` by default).
 - **Social Discovery** is not needed for ChatPilot's support inbox; turn it off. Leave server IP allowlists empty unless the deployment has stable outbound IPs and they are deliberately maintained.
 - The **Data deletion instructions URL** in Basic app details can use `https://<your-domain>/data-deletion`. This is different from a **Data Deletion Request Callback URL**. ChatPilot currently provides manual deletion instructions and does not implement Meta's signed-request deletion callback. Do not put the instructions page in a callback field. Leave the callback unset and follow Meta's identifier review/deletion process shown in this settings page; opt out only after a real callback is implemented and verified.
-
-Generate an encryption key in PowerShell with:
-
-```powershell
-[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).Replace('+','-').Replace('/','_')
-```
 
 Install backend dependencies, including `cryptography`, and restart ChatPilot after setting the variables. The connection screen remains unavailable when encryption is not ready.
 

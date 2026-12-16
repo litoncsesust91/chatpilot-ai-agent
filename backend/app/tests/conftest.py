@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models as _models  # noqa: F401
+from app.config import settings
 from app.db import Base, get_db
 from app.main import app as application
 
@@ -18,6 +19,20 @@ test_engine = create_engine(
     "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
 )
 TestSession = sessionmaker(bind=test_engine, autoflush=False, expire_on_commit=False)
+
+
+@pytest.fixture(autouse=True)
+def clear_external_meta_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep tests independent from credentials in a developer's local .env."""
+    for name in (
+        "meta_app_id",
+        "meta_app_secret",
+        "meta_token_encryption_key",
+        "meta_callback_url",
+        "meta_webhook_verify_token",
+        "meta_whatsapp_config_id",
+    ):
+        monkeypatch.setattr(settings, name, None)
 
 
 @pytest.fixture

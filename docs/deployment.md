@@ -30,6 +30,7 @@ Configure the service with:
 | Readiness path | `/ready` |
 | Liveness path | `/health` |
 | Port | The platform-provided `PORT` (defaults to 8000 locally) |
+| Acknowledgment worker | Started automatically by each web process |
 
 Run the release command once per release before web processes start. Never run migrations from every web replica. Use the platform's managed deployment lock or release-command facility so two releases cannot run migrations concurrently. Back up PostgreSQL before a schema change and verify the backup restore process before launch.
 
@@ -37,18 +38,20 @@ Run the release command once per release before web processes start. Never run m
 
 Set `APP_ENV=production`, `COOKIE_SECURE=true`, `DATABASE_URL`, `SECRET_KEY`, and `APP_BASE_URL`. `APP_BASE_URL` must be the HTTPS origin of the deployed app. Generate a unique random `SECRET_KEY` with at least 32 characters. Do not put secrets in the Docker image, frontend build arguments, repository, or deployment logs.
 
-Optional integrations remain disabled unless their required server-side keys are configured:
+Optional providers remain disabled unless their required server-side keys are configured:
 
 - AI drafting: `AI_ENABLED=true`, `OPENAI_API_KEY`, and optional `OPENAI_BASE_URL`, `AI_MODEL`, and token cost settings.
 - Stripe billing: `PAYMENTS_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_PRO_MONTHLY` for the test-mode plan. Keep the Stripe success redirect separate from entitlement updates; signed webhooks are authoritative.
 - Resend email: `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `RESEND_FROM_ADDRESS`, and `EMAIL_INBOUND_DOMAIN`. Configure the sender domain and inbound webhook at Resend, and point the webhook at `/api/webhooks/resend`.
 - Meta channels: configure the server-side Meta app, encryption, webhook, callback, and WhatsApp signup settings in `docs/meta-channel-setup.md`. Schedule `python -m app.tasks.refresh_instagram_tokens` to run daily using the same image, database, and `META_TOKEN_ENCRYPTION_KEY`. For Docker Compose, start the optional scheduler with `docker compose --profile maintenance up -d`; it runs the task once a day after the app is healthy. For hosted platforms, configure a daily scheduled job using the deployed image and environment. The task refreshes eligible Instagram tokens within seven days of expiry, uses database leases to prevent overlapping refreshes, and prints aggregate counts only. Expired or revoked tokens still require the account owner to reconnect; test the scheduled run with Meta test accounts before relying on it.
 
+Automatic acknowledgment defaults are controlled by platform-admin environment settings: `AUTO_ACK_DEFAULT_ENABLED`, `AUTO_ACK_DEFAULT_DELAY_SECONDS` (15–86,400 seconds), and `AUTO_ACK_DEFAULT_MESSAGE`. Workspace owners can override or inherit all three in Settings. Each web process starts a worker automatically; it polls every `AUTO_ACK_POLL_SECONDS` (default 5 seconds), rechecks for newer customer messages/replies, and uses the existing channel delivery rules. Jobs persist in PostgreSQL and resume after an app restart.
+
 Store values only in the host's secret manager. Do not enable billing or email until each provider endpoint has been verified in its own test environment.
 
 ## Release and smoke check
 
-1. Build and deploy the container to a private/staging environment with a managed database and production cookie settings.
+1. Build and deploy the container to a private/staging environment with a managed database and production cookie settings. Run migrations once before the web service starts.
 2. Confirm `/health` returns success and `/ready` confirms database access.
 3. Create a test workspace, add a synthetic FAQ, submit a representative support question, confirm the draft cites retrieved workspace content, and confirm it remains unsent until a human approves it.
 4. Test an unsupported question and confirm escalation without an invented answer.

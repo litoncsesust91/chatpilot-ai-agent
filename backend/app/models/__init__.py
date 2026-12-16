@@ -1,4 +1,5 @@
 from app.models.ai_run import AiRun
+from app.models.auto_acknowledgment import AutoAcknowledgment
 from app.models.channel_account import ChannelAccount
 from app.models.channel_delivery_failure import ChannelDeliveryFailure
 from app.models.channel_oauth_state import ChannelOAuthState
@@ -15,6 +16,7 @@ from app.models.workspace import Workspace
 
 __all__ = [
     "AiRun",
+    "AutoAcknowledgment",
     "ChannelAccount",
     "ChannelDeliveryFailure",
     "ChannelOAuthState",

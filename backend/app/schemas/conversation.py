@@ -49,6 +49,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     status: str
+    is_automatic_ack: bool = False
     delivery_error_code: str | None = None
     citations: list[dict[str, str]] = Field(default_factory=list)
     created_at: datetime
