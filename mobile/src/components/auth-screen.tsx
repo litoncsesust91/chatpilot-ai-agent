@@ -1,24 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { ApiError } from "../lib/api";
+import { ApiError, api } from "../lib/api";
 import { colors } from "../lib/theme";
 import { useAuth } from "../providers/auth-provider";
 
 export function AuthScreen() {
   const { signIn, signUp } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">("signup");
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryEnabled, setRecoveryEnabled] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [workspaceName, setWorkspaceName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    void api<{ enabled: boolean }>("/api/auth/password-reset/config")
+      .then(({ enabled }) => setRecoveryEnabled(enabled))
+      .catch(() => setRecoveryEnabled(false));
+  });
 
   async function submit() {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      if (mode === "signup") {
+      if (recoveryMode) {
+        const result = await api<{ message: string }>("/api/auth/password-reset/request", null, {
+          method: "POST", body: JSON.stringify({ email: email.trim() }),
+        });
+        setNotice(`${result.message} Open the link from your email to choose a new password.`);
+      } else if (mode === "signup") {
         await signUp({ email: email.trim(), password, name: name.trim(), workspaceName: workspaceName.trim() || "My workspace" });
       } else {
         await signIn(email.trim(), password);
@@ -35,24 +50,28 @@ export function AuthScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.brandMark}><Text style={styles.brandLetter}>C</Text></View>
         <Text style={styles.eyebrow}>CHATPILOT AI AGENT</Text>
-        <Text style={styles.title}>{mode === "signup" ? "Start your support workspace" : "Welcome back"}</Text>
-        <Text style={styles.subtitle}>Grounded support drafts, reviewed by your team.</Text>
+        <Text style={styles.title}>{recoveryMode ? "Reset your password" : mode === "signup" ? "Start your support workspace" : "Welcome back"}</Text>
+        <Text style={styles.subtitle}>{recoveryMode ? "Enter your account email. If it matches, we’ll email you a single-use reset link." : "Grounded support drafts, reviewed by your team."}</Text>
 
-        {mode === "signup" && <>
+        {!recoveryMode && mode === "signup" && <>
           <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
           <Field label="Workspace name" value={workspaceName} onChangeText={setWorkspaceName} autoCapitalize="words" />
         </>}
         <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "signup" ? "new-password" : "current-password"} />
-        {mode === "signup" && <Text style={styles.helper}>Use at least 12 characters.</Text>}
+        {!recoveryMode && <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === "signup" ? "new-password" : "current-password"} />}
+        {!recoveryMode && mode === "signup" && <Text style={styles.helper}>Use at least 12 characters.</Text>}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
 
         <Pressable style={[styles.primaryButton, busy && styles.disabled]} onPress={() => void submit()} disabled={busy}>
-          {busy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>{mode === "signup" ? "Create workspace" : "Sign in"}</Text>}
+          {busy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>{recoveryMode ? "Send reset link" : mode === "signup" ? "Create workspace" : "Sign in"}</Text>}
         </Pressable>
-        <Pressable style={styles.switchButton} onPress={() => { setError(""); setMode(mode === "signup" ? "login" : "signup"); }}>
-          <Text style={styles.switchText}>{mode === "signup" ? "Already have an account? Sign in" : "New to ChatPilot? Create an account"}</Text>
-        </Pressable>
+        {recoveryMode ? <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setRecoveryMode(false); }}><Text style={styles.switchText}>Back to sign in</Text></Pressable> : <>
+          {mode === "login" && recoveryEnabled && <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setRecoveryMode(true); }}><Text style={styles.switchText}>Forgot password?</Text></Pressable>}
+          <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setMode(mode === "signup" ? "login" : "signup"); }}>
+            <Text style={styles.switchText}>{mode === "signup" ? "Already have an account? Sign in" : "New to ChatPilot? Create an account"}</Text>
+          </Pressable>
+        </>}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -103,6 +122,7 @@ const styles = StyleSheet.create({
   input: { minHeight: 50, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 14, fontSize: 16 },
   helper: { color: colors.muted, fontSize: 12, marginTop: -8, marginBottom: 14 },
   error: { color: colors.danger, backgroundColor: "#fff1f0", padding: 12, borderRadius: 10, marginBottom: 12 },
+  notice: { color: "#245e43", backgroundColor: "#eff9f2", padding: 12, borderRadius: 10, marginBottom: 12, lineHeight: 19 },
   primaryButton: { minHeight: 50, borderRadius: 12, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginTop: 7 },
   primaryText: { color: "white", fontSize: 15, fontWeight: "800" },
   disabled: { opacity: 0.65 },
