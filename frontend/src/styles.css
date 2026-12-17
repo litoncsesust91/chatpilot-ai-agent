@@ -22,7 +22,7 @@ h2 { margin: 13px 0 7px; color: #1d2d46; font-size: 16px; font-weight: 700; }
 .auth-card h2 { margin-top: 23px; font-size: 20px; }
 .auth-hint, .auth-footnote { color: #768194; font-size: 13px; line-height: 1.55; }
 .auth-card form { display: grid; gap: 14px; margin-top: 22px; }
-.auth-email-field { display: grid; justify-items: start; }
+.auth-email-field { display: grid; width: 100%; justify-items: stretch; }
 .auth-card label { display: grid; gap: 7px; color: #344156; font-size: 13px; font-weight: 600; }
 .auth-card input { width: 100%; padding: 11px 12px; border: 1px solid #d8dfe9; border-radius: 9px; color: #202b3a; background: #fff; font: inherit; outline: none; }
 .auth-card input:focus { border-color: #5590f4; box-shadow: 0 0 0 3px #4285f426; }
