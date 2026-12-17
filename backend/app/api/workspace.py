@@ -3,21 +3,23 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import CurrentWorkspace, get_current_context, require_owner
-from app.config import settings
 from app.db import get_db
 from app.models.auto_acknowledgment import AutoAcknowledgment
 from app.schemas.workspace import WorkspaceUpdate
+from app.services.platform_settings import platform_auto_ack_defaults
 from app.services.workspace_preferences import auto_ack_preferences
 
 router = APIRouter(prefix="/api/workspace", tags=["workspace"])
 
 
 @router.get("")
-def read_workspace(context: CurrentWorkspace = Depends(get_current_context)) -> dict[str, object]:
-    return _workspace_payload(context)
+def read_workspace(
+    context: CurrentWorkspace = Depends(get_current_context), db: Session = Depends(get_db)
+) -> dict[str, object]:
+    return _workspace_payload(context, db)
 
 
-def _workspace_payload(context: CurrentWorkspace) -> dict[str, object]:
+def _workspace_payload(context: CurrentWorkspace, db: Session) -> dict[str, object]:
     workspace = context.workspace
     return {
         "id": context.workspace.id,
@@ -26,7 +28,7 @@ def _workspace_payload(context: CurrentWorkspace) -> dict[str, object]:
         "order_verification_method": workspace.order_verification_method,
         "plan": context.plan,
         "tone_preset": _effective_tone(context.workspace.tone_preset, context.plan),
-        **auto_ack_preferences(workspace),
+        **auto_ack_preferences(workspace, db),
     }
 
 
@@ -81,7 +83,7 @@ def update_workspace(
         effective_enabled = (
             context.workspace.auto_ack_enabled
             if context.workspace.auto_ack_enabled is not None
-            else settings.auto_ack_default_enabled
+            else platform_auto_ack_defaults(db)["auto_ack_enabled"]
         )
         if not effective_enabled:
             db.execute(
@@ -93,7 +95,7 @@ def update_workspace(
                 .values(status="skipped")
             )
     db.commit()
-    return _workspace_payload(context)
+    return _workspace_payload(context, db)
 
 
 def _effective_tone(tone_preset: str, plan: str) -> str:

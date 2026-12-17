@@ -123,7 +123,7 @@ def me(
             if context.plan == "pro"
             else "professional",
             "order_verification_method": context.workspace.order_verification_method,
-            **auto_ack_preferences(context.workspace),
+            **auto_ack_preferences(context.workspace, db),
         },
         "plan": context.plan,
         "usage": usage_summary(db, context.workspace.id, context.plan),

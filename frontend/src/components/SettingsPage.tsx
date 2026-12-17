@@ -195,9 +195,9 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
             </select></label>
             <small className="billing-disabled">Customers verify using the contact saved on their Shopify order and reply in the existing support conversation. Verification becomes available when Shopify and a code-delivery provider are configured.</small>
             <div className="form-heading"><h2>Automatic acknowledgment</h2></div>
-            <p className="billing-disabled">Send a configurable receipt message if no reply has been sent after the selected wait time.</p>
+            <p className="billing-disabled">Send a receipt if no reply has been sent after the selected wait time. Application owner defaults are managed in the central control room.</p>
             {workspace.role === "owner" ? <>
-              <label className="checkbox-label"><input type="checkbox" checked={autoAckUseDefaults} onChange={(event) => setAutoAckUseDefaults(event.target.checked)} />Use platform admin defaults</label>
+              <label className="checkbox-label"><input type="checkbox" checked={autoAckUseDefaults} onChange={(event) => setAutoAckUseDefaults(event.target.checked)} />Use application owner settings</label>
               <label className="checkbox-label"><input type="checkbox" checked={autoAckEnabled} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckEnabled(event.target.checked)} />Enable automatic acknowledgment</label>
               <label>Wait time (seconds)<input type="number" min={15} max={86400} step={1} value={autoAckDelay} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckDelay(Number(event.target.value))} required /></label>
               <label>Acknowledgment message<textarea value={autoAckMessage} disabled={autoAckUseDefaults} onChange={(event) => setAutoAckMessage(event.target.value)} maxLength={1000} rows={3} required /></label>

@@ -9,6 +9,7 @@ from app.models.email_channel import EmailChannel
 from app.models.faq import FAQ
 from app.models.membership import Membership
 from app.models.password_reset import PasswordResetToken
+from app.models.platform_settings import PlatformAutoAckSettings
 from app.models.shopify import OrderVerificationChallenge, ShopifyConnection, ShopifyOAuthState
 from app.models.subscription import Subscription
 from app.models.usage import UsageCounter, UsageReservation
@@ -29,6 +30,7 @@ __all__ = [
     "FAQ",
     "Membership",
     "PasswordResetToken",
+    "PlatformAutoAckSettings",
     "OrderVerificationChallenge",
     "Message",
     "ShopifyConnection",

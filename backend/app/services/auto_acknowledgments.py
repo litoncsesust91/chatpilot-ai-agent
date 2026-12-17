@@ -5,11 +5,11 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.models.auto_acknowledgment import AutoAcknowledgment
 from app.models.conversation import Conversation, Message
 from app.models.workspace import Workspace
 from app.services.channel_delivery import deliver_message
+from app.services.platform_settings import platform_auto_ack_defaults
 
 logger = logging.getLogger(__name__)
 PROCESSING_LEASE = timedelta(minutes=5)
@@ -22,19 +22,20 @@ def schedule_auto_acknowledgment(
     workspace = db.get(Workspace, conversation.workspace_id)
     if workspace is None:
         return None
+    defaults = platform_auto_ack_defaults(db)
     enabled = (
         workspace.auto_ack_enabled
         if workspace.auto_ack_enabled is not None
-        else settings.auto_ack_default_enabled
+        else defaults["auto_ack_enabled"]
     )
     if not enabled:
         return None
     delay = (
         workspace.auto_ack_delay_seconds
         if workspace.auto_ack_delay_seconds is not None
-        else settings.auto_ack_default_delay_seconds
+        else defaults["auto_ack_delay_seconds"]
     )
-    message = workspace.auto_ack_message or settings.auto_ack_default_message
+    message = workspace.auto_ack_message or defaults["auto_ack_message"]
     due_at = datetime.now(UTC) + timedelta(seconds=delay)
     job = AutoAcknowledgment(
         workspace_id=conversation.workspace_id,
@@ -82,10 +83,11 @@ def process_auto_acknowledgment(db: Session, job_id: str) -> None:
         db.rollback()
         return
     workspace = db.get(Workspace, job.workspace_id)
+    defaults = platform_auto_ack_defaults(db)
     enabled = (
         workspace.auto_ack_enabled
         if workspace is not None and workspace.auto_ack_enabled is not None
-        else settings.auto_ack_default_enabled
+        else defaults["auto_ack_enabled"]
     )
     if not enabled:
         job.status = "skipped"

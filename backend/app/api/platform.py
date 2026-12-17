@@ -7,8 +7,14 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models.usage_billing import UsageRateCard
 from app.models.user import User
+from app.schemas.platform_settings import PlatformAutoAckSettingsUpdate
 from app.schemas.usage_billing import UsageRateCardCreate
 from app.services.platform_access import require_platform_admin
+from app.services.platform_settings import (
+    AutoAckDefaults,
+    platform_auto_ack_defaults,
+    save_platform_auto_ack_defaults,
+)
 from app.services.usage_billing import (
     create_rate_card,
     platform_workspace_rows,
@@ -16,6 +22,29 @@ from app.services.usage_billing import (
 )
 
 router = APIRouter(prefix="/api/platform", tags=["platform administration"])
+
+
+@router.get("/settings/automatic-acknowledgment")
+def read_auto_ack_settings(
+    context: User = Depends(require_platform_admin), db: Session = Depends(get_db)
+) -> AutoAckDefaults:
+    del context
+    return platform_auto_ack_defaults(db)
+
+
+@router.put("/settings/automatic-acknowledgment")
+def update_auto_ack_settings(
+    payload: PlatformAutoAckSettingsUpdate,
+    context: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> AutoAckDefaults:
+    return save_platform_auto_ack_defaults(
+        db,
+        user_id=context.id,
+        auto_ack_enabled=payload.auto_ack_enabled,
+        auto_ack_delay_seconds=payload.auto_ack_delay_seconds,
+        auto_ack_message=payload.auto_ack_message,
+    )
 
 
 @router.get("/session")
