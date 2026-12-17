@@ -18,6 +18,14 @@ from app.services.usage_billing import (
 router = APIRouter(prefix="/api/platform", tags=["platform administration"])
 
 
+@router.get("/session")
+def platform_session(context: User = Depends(require_platform_admin)) -> dict[str, object]:
+    return {
+        "user": {"id": context.id, "email": context.email, "name": context.name},
+        "platform_admin": True,
+    }
+
+
 @router.get("/control-room")
 def control_room(
     period: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),

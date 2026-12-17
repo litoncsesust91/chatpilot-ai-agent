@@ -45,6 +45,7 @@ def test_workspace_and_platform_views_share_usage_calculation(
 ) -> None:
     from app.config import settings
 
+    assert client.get("/api/platform/session").status_code == 401
     monkeypatch.setattr(settings, "platform_admin_emails", "")
     signup(client, "owner@example.com", "Workspace One")
     now = datetime.now(UTC)
@@ -52,6 +53,7 @@ def test_workspace_and_platform_views_share_usage_calculation(
 
     denied = client.get("/api/platform/control-room")
     assert denied.status_code == 403
+    assert client.get("/api/platform/session").status_code == 403
     monkeypatch.setattr(settings, "platform_admin_emails", "owner@example.com")
     from app.services.platform_access import is_platform_admin
 
@@ -197,6 +199,9 @@ def test_platform_admin_control_room_does_not_require_workspace_membership(
     response = client.get("/api/platform/control-room")
     assert response.status_code == 200
     assert response.json()["summary"]["workspace_count"] == 1
+    session = client.get("/api/platform/session")
+    assert session.status_code == 200
+    assert session.json()["platform_admin"] is True
 
 
 def test_message_usage_event_key_is_idempotent_and_only_updates_status(client: TestClient) -> None:

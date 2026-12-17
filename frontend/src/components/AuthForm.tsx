@@ -2,10 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../lib/api";
 
 type Mode = "login" | "signup" | "forgot" | "reset";
-type Props = { onAuthenticated: () => void; initialResetToken?: string };
+type Props = { onAuthenticated: () => void; initialResetToken?: string; adminOnly?: boolean };
 
-export default function AuthForm({ onAuthenticated, initialResetToken = "" }: Props) {
-  const [mode, setMode] = useState<Mode>(initialResetToken ? "reset" : "signup");
+export default function AuthForm({ onAuthenticated, initialResetToken = "", adminOnly = false }: Props) {
+  const [mode, setMode] = useState<Mode>(initialResetToken ? "reset" : adminOnly ? "login" : "signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [resetToken, setResetToken] = useState(initialResetToken);
@@ -69,12 +69,12 @@ export default function AuthForm({ onAuthenticated, initialResetToken = "" }: Pr
     setMode(next);
     setError("");
     setNotice("");
-    if (next === "login") window.history.replaceState({}, "", "/");
+    if (next === "login") window.history.replaceState({}, "", adminOnly ? "/adminpanel" : "/");
   }
 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
-      {(mode === "login" || mode === "signup") ? <div className="auth-switch" role="tablist" aria-label="Account access">
+      {(mode === "login" || mode === "signup") && !adminOnly ? <div className="auth-switch" role="tablist" aria-label="Account access">
         <button type="button" role="tab" aria-selected={mode === "signup"} onClick={() => changeMode("signup")}>Create account</button>
         <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => changeMode("login")}>Sign in</button>
       </div> : <button className="auth-back" type="button" onClick={() => changeMode("login")}>← Back to sign in</button>}

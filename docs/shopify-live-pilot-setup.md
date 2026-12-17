@@ -68,6 +68,8 @@ The code limits OTP sends per support-channel sender and limits guesses. Those c
 7. As the application owner, configure a test rate card in the control room. Verify the selected phone/email method is honored without fallback, that usage appears under the correct workspace/channel/purpose/provider, and that the same calculation ID and charge appear in workspace Settings and the application-owner control room.
 8. In the control room, verify provider, purpose, channel, outcome, workspace/owner, and month filters; compare platform totals before and after pagination. Confirm the report is still a preview and has not issued a charge.
 
+The application-owner control room is available at `/adminpanel` on the deployed ChatPilot host. Access is restricted server-side to authenticated accounts listed in `PLATFORM_ADMIN_EMAILS`.
+
 ## Release gates still requiring implementation or external review
 
 - Test the complete Shopify approval, order lookup, and OTP delivery against an authorized development store; mocked provider tests do not establish live compatibility.

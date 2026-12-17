@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 import AuthForm from "./components/AuthForm";
 import Dashboard from "./components/Dashboard";
+import PlatformAdminPage from "./components/PlatformAdminPage";
 import { api } from "./lib/api";
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const isAdminPanel = window.location.pathname.replace(/\/+$/, "") === "/adminpanel";
   const resetToken = window.location.pathname.endsWith("/reset-password")
     ? new URLSearchParams(window.location.search).get("token") ?? ""
     : "";
   useEffect(() => {
+    if (isAdminPanel) return;
     if (resetToken) {
       setAuthenticated(false);
       return;
     }
     api("/api/auth/me").then(() => setAuthenticated(true)).catch(() => setAuthenticated(false));
-  }, [resetToken]);
+  }, [isAdminPanel, resetToken]);
+  if (isAdminPanel) return <PlatformAdminPage />;
   return (
     <main className="welcome-shell">
       <header className="brand"><span className="brand-mark">C</span><span>ChatPilot</span></header>

@@ -36,6 +36,12 @@ h2 { margin: 13px 0 7px; color: #1d2d46; font-size: 16px; font-weight: 700; }
 .form-error { color: #a63838; font-size: 13px; }
 .auth-footnote { margin: 17px 0 0; font-size: 12px; }
 .workspace-card { margin-top: 52px; padding: 44px; border: 1px solid #e6e9ef; border-radius: 24px; background: #fff; }
+.platform-admin-shell { max-width: 1440px; }
+.platform-admin-shell .brand-mark { text-decoration: none; }
+.platform-back-link { margin-left: auto; color: #52627a; font-size: 13px; font-weight: 600; text-decoration: none; }
+.platform-signout { margin-left: 12px; }
+.platform-login-card { max-width: 740px; }
+.platform-back-button { display: inline-block; margin-top: 10px; }
 .workspace-heading { display: flex; align-items: center; justify-content: space-between; }
 .workspace-heading h1 { margin: 8px 0 0; font-size: 36px; }
 .quiet-button { padding: 10px 14px; border: 1px solid #dce2eb; border-radius: 9px; color: #42516a; background: #fff; cursor: pointer; font: inherit; }
