@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -44,6 +45,11 @@ class Settings(BaseSettings):
     resend_webhook_secret: SecretStr | None = None
     resend_from_address: str | None = None
     email_inbound_domain: str | None = None
+    sms_provider: str | None = None
+    twilio_account_sid: str | None = None
+    twilio_auth_token: SecretStr | None = None
+    twilio_from_number: str | None = None
+    twilio_messaging_service_sid: str | None = None
     password_reset_enabled: bool = False
     password_reset_token_ttl_minutes: int = Field(default=30, ge=5, le=1440)
     meta_app_id: str | None = None
@@ -54,6 +60,15 @@ class Settings(BaseSettings):
     meta_human_agent_enabled: bool = False
     meta_whatsapp_config_id: str | None = None
     meta_webhook_verify_token: SecretStr | None = None
+    platform_admin_emails: str = ""
+    shopify_enabled: bool = False
+    shopify_client_id: str | None = None
+    shopify_client_secret: SecretStr | None = None
+    shopify_app_url: str | None = None
+    shopify_app_install_url: str | None = None
+    shopify_callback_url: str | None = None
+    shopify_api_version: str = "2026-10"
+    shopify_token_encryption_key: SecretStr | None = None
     app_base_url: str = "http://localhost:5173"
 
     @field_validator("app_env")
@@ -87,6 +102,9 @@ class Settings(BaseSettings):
         "meta_app_secret",
         "meta_token_encryption_key",
         "meta_webhook_verify_token",
+        "shopify_client_secret",
+        "shopify_token_encryption_key",
+        "twilio_auth_token",
         mode="before",
     )
     @classmethod
@@ -104,6 +122,55 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must be true in production")
         if self.ai_enabled and not self.openai_api_key:
             raise ValueError("OPENAI_API_KEY is required when AI_ENABLED=true")
+        if self.shopify_enabled and not all(
+            [
+                self.shopify_client_id,
+                self.shopify_client_secret,
+                self.shopify_app_url,
+                self.shopify_app_install_url,
+                self.shopify_callback_url,
+                self.shopify_token_encryption_key,
+            ]
+        ):
+            raise ValueError(
+                "Shopify client, app URL, install URL, callback URL, and token key are required "
+                "when SHOPIFY_ENABLED=true"
+            )
+        if self.shopify_enabled:
+            assert self.shopify_app_url and self.shopify_app_install_url
+            assert self.shopify_callback_url
+            app_url = urlsplit(self.shopify_app_url)
+            callback_url = urlsplit(self.shopify_callback_url)
+            install_url = urlsplit(self.shopify_app_install_url)
+            if (
+                app_url.scheme != "https"
+                or callback_url.scheme != "https"
+                or not app_url.hostname
+                or app_url.hostname != callback_url.hostname
+                or app_url.path != "/api/shopify/install"
+                or callback_url.path != "/api/shopify/callback"
+                or install_url.scheme != "https"
+                or install_url.hostname not in {"apps.shopify.com", "admin.shopify.com"}
+                or install_url.username
+                or install_url.password
+            ):
+                raise ValueError(
+                    "Shopify URLs must use HTTPS, the app and callback must share a host, "
+                    "and the install URL must be a Shopify installation page"
+                )
+        if self.sms_provider and self.sms_provider != "twilio":
+            raise ValueError("SMS_PROVIDER must be unset or 'twilio'")
+        if self.sms_provider == "twilio" and not all(
+            [
+                self.twilio_account_sid,
+                self.twilio_auth_token,
+                self.twilio_from_number or self.twilio_messaging_service_sid,
+            ]
+        ):
+            raise ValueError(
+                "Twilio account SID, auth token, and a sender number or messaging service "
+                "are required"
+            )
         if self.payments_enabled and not all(
             [self.stripe_secret_key, self.stripe_webhook_secret, self.stripe_price_pro_monthly]
         ):

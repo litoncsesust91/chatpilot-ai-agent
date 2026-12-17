@@ -3,11 +3,13 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 TonePreset = Literal["professional", "friendly", "concise"]
+OrderVerificationMethod = Literal["phone", "email"]
 
 
 class WorkspaceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     tone_preset: TonePreset | None = None
+    order_verification_method: OrderVerificationMethod | None = None
     auto_ack_use_defaults: bool | None = None
     auto_ack_enabled: bool | None = None
     auto_ack_delay_seconds: int | None = Field(default=None, ge=15, le=86_400)

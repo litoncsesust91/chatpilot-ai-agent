@@ -8,7 +8,7 @@ import {
 } from "../lib/inbox";
 
 type Summary = { id: string; customer_name: string; subject: string; status: string; channel: string; channel_account_id: string | null; channel_account_name: string | null; latest_message: string | null; unread_count: number };
-type Message = { id: string; role: string; content: string; status: string; is_automatic_ack: boolean; delivery_error_code: string | null; citations: { faq_id: string; question: string }[]; feedback: string | null; created_at: string };
+type Message = { id: string; role: string; content: string; status: string; is_automatic_ack: boolean; delivery_error_code: string | null; citations: { faq_id: string; question: string; source?: string }[]; feedback: string | null; created_at: string };
 type Detail = { id: string; customer_name: string; customer_email: string | null; channel: string; channel_account_id: string | null; channel_account_name: string | null; subject: string; status: string; unread_count: number; messages: Message[] };
 type Page = { items: Summary[]; total: number; unread_total: number; page: number; page_size: number };
 const PAGE_SIZE = 25;

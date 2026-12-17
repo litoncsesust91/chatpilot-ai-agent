@@ -25,6 +25,7 @@ from app.services.password_reset import (
     password_reset_config,
     request_password_reset,
 )
+from app.services.platform_access import is_platform_admin
 from app.services.sessions import get_session_user
 from app.services.usage import usage_summary
 from app.services.workspace_preferences import auto_ack_preferences
@@ -113,6 +114,7 @@ def me(
 ) -> dict[str, object]:
     return {
         "user": {"id": context.user.id, "email": context.user.email, "name": context.user.name},
+        "platform_admin": is_platform_admin(context.user.email),
         "workspace": {
             "id": context.workspace.id,
             "name": context.workspace.name,
@@ -120,6 +122,7 @@ def me(
             "tone_preset": context.workspace.tone_preset
             if context.plan == "pro"
             else "professional",
+            "order_verification_method": context.workspace.order_verification_method,
             **auto_ack_preferences(context.workspace),
         },
         "plan": context.plan,

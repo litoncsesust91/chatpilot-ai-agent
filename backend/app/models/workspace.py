@@ -22,6 +22,10 @@ class Workspace(Base):
             "auto_ack_delay_seconds IS NULL OR auto_ack_delay_seconds BETWEEN 15 AND 86400",
             name="ck_workspaces_auto_ack_delay",
         ),
+        CheckConstraint(
+            "order_verification_method IN ('phone', 'email')",
+            name="ck_workspaces_order_verification_method",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -29,6 +33,9 @@ class Workspace(Base):
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     tone_preset: Mapped[str] = mapped_column(
         String(20), default="professional", server_default="professional", nullable=False
+    )
+    order_verification_method: Mapped[str] = mapped_column(
+        String(12), default="phone", server_default="phone", nullable=False
     )
     auto_ack_enabled: Mapped[bool | None] = mapped_column(Boolean)
     auto_ack_delay_seconds: Mapped[int | None] = mapped_column()

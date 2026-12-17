@@ -52,6 +52,78 @@ def test_agent_returns_only_citations_that_were_retrieved() -> None:
     assert not result.escalated
 
 
+def test_order_lookup_requires_verification_before_returning_any_order_facts() -> None:
+    conversation, history, _faq = inputs()
+    provider = FakeLLM(
+        [
+            Completion(
+                None,
+                [ToolCall("order-1", "lookup_order_status", {"order_reference": "#1001"})],
+                10,
+                2,
+            )
+        ]
+    )
+    result = draft_reply(
+        conversation,
+        history,
+        provider,
+        lambda _query: [],
+        max_steps=3,
+        lookup_order=lambda reference: {
+            "status": "verification_required" if reference == "#1001" else "unavailable"
+        },
+    )
+    assert result.reply is not None
+    assert "If an order matches" in result.reply
+    assert "#1001" not in result.reply
+    assert not result.escalated
+    tool_names = [
+        cast(dict[str, dict[str, str]], item)["function"]["name"]
+        for item in provider.calls[0][1]
+    ]
+    assert "lookup_order_status" in tool_names
+
+
+def test_order_lookup_citation_must_be_returned_by_the_verified_tool() -> None:
+    conversation, history, _faq = inputs()
+    reference_id = "shopify-order-verified-1"
+    provider = FakeLLM(
+        [
+            Completion(
+                None,
+                [ToolCall("order-1", "lookup_order_status", {"order_reference": "#1001"})],
+            ),
+            Completion(
+                '{"reply":"Order #1001 has shipped.","citations":["shopify-order-verified-1"]}',
+                [],
+            ),
+        ]
+    )
+    result = draft_reply(
+        conversation,
+        history,
+        provider,
+        lambda _query: [],
+        max_steps=3,
+        lookup_order=lambda _reference: {
+            "status": "available",
+            "reference_id": reference_id,
+            "retrieved_at": "2026-12-17T12:00:00+00:00",
+            "facts": {"order_number": "#1001", "fulfillment_status": "FULFILLED"},
+        },
+    )
+    assert result.reply == "Order #1001 has shipped."
+    assert result.source_citations == [
+        {
+            "faq_id": reference_id,
+            "question": "Shopify order status · retrieved 2026-12-17T12:00:00+00:00",
+            "source": "shopify",
+        }
+    ]
+    assert not result.escalated
+
+
 def test_agent_escalates_malformed_and_unretrieved_citations() -> None:
     conversation, history, faq = inputs()
     malformed = FakeLLM([Completion("not json", [], 1, 1)])

@@ -3,6 +3,8 @@ import { ApiError, api } from "../lib/api";
 import BillingPanel from "./BillingPanel";
 import EmailChannelPanel from "./EmailChannelPanel";
 import MetaChannelsPanel from "./MetaChannelsPanel";
+import ShopifyConnectionPanel from "./ShopifyConnectionPanel";
+import UsageBillingPanel from "./UsageBillingPanel";
 
 type Run = {
   id: string;
@@ -19,6 +21,7 @@ type Props = {
     name: string;
     role: string;
     tone_preset: string;
+    order_verification_method: "phone" | "email";
     auto_ack_use_defaults: boolean;
     auto_ack_enabled: boolean;
     auto_ack_delay_seconds: number;
@@ -41,6 +44,7 @@ type Props = {
 export default function SettingsPage({ workspace, plan, usage }: Props) {
   const [name, setName] = useState(workspace.name);
   const [tonePreset, setTonePreset] = useState(workspace.tone_preset);
+  const [verificationMethod, setVerificationMethod] = useState<"phone" | "email">(workspace.order_verification_method);
   const [autoAckUseDefaults, setAutoAckUseDefaults] = useState(workspace.auto_ack_use_defaults);
   const [autoAckEnabled, setAutoAckEnabled] = useState(workspace.auto_ack_enabled);
   const [autoAckDelay, setAutoAckDelay] = useState(workspace.auto_ack_delay_seconds);
@@ -57,6 +61,7 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
   useEffect(() => {
     setName(workspace.name);
     setTonePreset(workspace.tone_preset);
+    setVerificationMethod(workspace.order_verification_method);
     setAutoAckUseDefaults(workspace.auto_ack_use_defaults);
     setAutoAckEnabled(workspace.auto_ack_enabled);
     setAutoAckDelay(workspace.auto_ack_delay_seconds);
@@ -64,6 +69,7 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
   }, [
     workspace.name,
     workspace.tone_preset,
+    workspace.order_verification_method,
     workspace.auto_ack_use_defaults,
     workspace.auto_ack_enabled,
     workspace.auto_ack_delay_seconds,
@@ -86,9 +92,11 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
         auto_ack_enabled?: boolean | null;
         auto_ack_delay_seconds?: number | null;
         auto_ack_message?: string | null;
+        order_verification_method?: "phone" | "email";
       } = { name };
       if (plan === "pro") body.tone_preset = tonePreset;
       if (workspace.role === "owner") {
+        body.order_verification_method = verificationMethod;
         body.auto_ack_use_defaults = autoAckUseDefaults;
         body.auto_ack_enabled = autoAckUseDefaults ? null : autoAckEnabled;
         body.auto_ack_delay_seconds = autoAckUseDefaults ? null : autoAckDelay;
@@ -101,12 +109,14 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
         auto_ack_enabled: boolean;
         auto_ack_delay_seconds: number;
         auto_ack_message: string;
+        order_verification_method: "phone" | "email";
       }>("/api/workspace", {
         method: "PATCH",
         body: JSON.stringify(body),
       });
       setName(result.name);
       setTonePreset(result.tone_preset);
+      setVerificationMethod(result.order_verification_method);
       setAutoAckUseDefaults(result.auto_ack_use_defaults);
       setAutoAckEnabled(result.auto_ack_enabled);
       setAutoAckDelay(result.auto_ack_delay_seconds);
@@ -159,6 +169,11 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
               <option value="concise">Concise</option>
             </select></label>
             {plan !== "pro" && <small className="billing-disabled">Tone presets are a Pro feature. The professional tone remains active on Free.</small>}
+            <label>Order verification method<select value={verificationMethod} disabled={workspace.role !== "owner"} onChange={(event) => setVerificationMethod(event.target.value as "phone" | "email")}>
+              <option value="phone">Phone code (default)</option>
+              <option value="email">Email code</option>
+            </select></label>
+            <small className="billing-disabled">Customers verify using the contact saved on their Shopify order and reply in the existing support conversation. Verification becomes available when Shopify and a code-delivery provider are configured.</small>
             <div className="form-heading"><h2>Automatic acknowledgment</h2></div>
             <p className="billing-disabled">Send a configurable receipt message if no reply has been sent after the selected wait time.</p>
             {workspace.role === "owner" ? <>
@@ -186,7 +201,9 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
         </section>
         <EmailChannelPanel owner={workspace.role === "owner"} />
         <MetaChannelsPanel owner={workspace.role === "owner"} />
+        <ShopifyConnectionPanel owner={workspace.role === "owner"} />
         <BillingPanel />
+        {workspace.role === "owner" && <UsageBillingPanel />}
         <section className="panel usage-panel">
           <div className="billing-heading"><div><h2>Product value this period</h2><p>Use these workflow signals to assess whether ChatPilot saves support time.</p></div></div>
           <div className="value-metrics">

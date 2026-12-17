@@ -21,6 +21,7 @@ from app.models.email_channel import EmailChannel
 from app.models.webhook_event import WebhookEvent
 from app.schemas.resend import ResendWebhookEvent
 from app.services.auto_acknowledgments import schedule_auto_acknowledgment
+from app.services.order_verification import intercept_verification_reply
 from app.services.resend_email import EmailProviderError, ResendEmailProvider
 
 MAX_WEBHOOK_BYTES = 1_000_000
@@ -135,11 +136,20 @@ def process_resend_event(
     else:
         conversation.unread_count += 1
     conversation.updated_at = datetime.now(UTC)
+    safe_body = body
+    if intercept_verification_reply(
+        db,
+        workspace_id=channel.workspace_id,
+        conversation=conversation,
+        sender_external_id=sender_email,
+        text=body,
+    ):
+        safe_body = "Customer submitted an order verification code."
     customer_message = Message(
         conversation_id=conversation.id,
         workspace_id=channel.workspace_id,
         role="customer",
-        content=body,
+        content=safe_body,
         status="sent",
         external_message_id=external_id,
     )

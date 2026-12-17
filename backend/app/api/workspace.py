@@ -23,6 +23,7 @@ def _workspace_payload(context: CurrentWorkspace) -> dict[str, object]:
         "id": context.workspace.id,
         "name": context.workspace.name,
         "role": context.membership.role,
+        "order_verification_method": workspace.order_verification_method,
         "plan": context.plan,
         "tone_preset": _effective_tone(context.workspace.tone_preset, context.plan),
         **auto_ack_preferences(workspace),
@@ -47,6 +48,8 @@ def update_workspace(
                 },
             )
         context.workspace.tone_preset = payload.tone_preset
+    if payload.order_verification_method is not None:
+        context.workspace.order_verification_method = payload.order_verification_method
     auto_ack_fields = {
         "auto_ack_use_defaults",
         "auto_ack_enabled",

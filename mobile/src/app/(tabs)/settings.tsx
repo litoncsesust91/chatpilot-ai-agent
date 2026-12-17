@@ -8,7 +8,19 @@ import { useAuth } from "../../providers/auth-provider";
 import { Card, InlineError, Page, PrimaryButton } from "../../components/ui";
 
 type EmailChannel = { connected: boolean; inbound_address: string | null; provider_ready: boolean; last_received_at: string | null };
+type ShopifyStatus = { configured: boolean; connected: boolean; required_scope: string; shop: { name: string | null; domain: string; status: string; connected_at: string } | null };
 type BillingStatus = { plan: string; status: string; current_period_end: string | null; payments_enabled: boolean };
+type BillingPreview = {
+  configured: boolean;
+  period: string;
+  currency: string | null;
+  rate_card: { id: string; version: number } | null;
+  calculation_id: string | null;
+  total_micros: number | null;
+  provider_cost_micros: number;
+  meters: { meter: string; used_units: number; included_units: number; billable_units: number; unit_price_micros: number; charge_micros: number }[];
+  message_groups: { channel: string; purpose: string; provider: string; outcome: string; quantity: number; provider_cost_micros: number }[];
+};
 const tones = ["professional", "friendly", "concise"];
 
 export default function SettingsScreen() {
@@ -16,6 +28,7 @@ export default function SettingsScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [tone, setTone] = useState("friendly");
+  const [verificationMethod, setVerificationMethod] = useState<"phone" | "email">("phone");
   const [autoAckUseDefaults, setAutoAckUseDefaults] = useState(true);
   const [autoAckEnabled, setAutoAckEnabled] = useState(true);
   const [autoAckDelay, setAutoAckDelay] = useState("60");
@@ -24,7 +37,10 @@ export default function SettingsScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [email, setEmail] = useState<EmailChannel>({ connected: false, inbound_address: null, provider_ready: false, last_received_at: null });
+  const [shopify, setShopify] = useState<ShopifyStatus>({ configured: false, connected: false, required_scope: "read_orders", shop: null });
   const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [usageBilling, setUsageBilling] = useState<BillingPreview | null>(null);
+  const [billingPeriod, setBillingPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -32,19 +48,22 @@ export default function SettingsScreen() {
 
   const refresh = useCallback(async () => {
     try {
-      const [nextProfile, nextEmail, nextBilling] = await Promise.all([
+      const [nextProfile, nextEmail, nextBilling, nextShopify] = await Promise.all([
         request<Profile>("/api/auth/me"),
         request<EmailChannel>("/api/channels/email"),
         request<BillingStatus>("/api/billing/status"),
+        request<ShopifyStatus>("/api/shopify/status"),
       ]);
       setProfile(nextProfile);
       setWorkspaceName(nextProfile.workspace.name);
       setTone(nextProfile.workspace.tone_preset);
+      setVerificationMethod(nextProfile.workspace.order_verification_method);
       setAutoAckUseDefaults(nextProfile.workspace.auto_ack_use_defaults);
       setAutoAckEnabled(nextProfile.workspace.auto_ack_enabled);
       setAutoAckDelay(String(nextProfile.workspace.auto_ack_delay_seconds));
       setAutoAckMessage(nextProfile.workspace.auto_ack_message);
       setEmail(nextEmail);
+      setShopify(nextShopify);
       setBilling(nextBilling);
       setError("");
     } catch (reason) {
@@ -57,6 +76,39 @@ export default function SettingsScreen() {
   // Fetch settings after the screen mounts.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (profile?.workspace.role !== "owner") {
+      return;
+    }
+    let active = true;
+    request<BillingPreview>(`/api/usage/billing?period=${encodeURIComponent(billingPeriod)}`)
+      .then((result) => { if (active) setUsageBilling(result); })
+      .catch((reason: unknown) => { if (active) setError(reason instanceof ApiError ? reason.message : "Could not load usage billing."); });
+    return () => { active = false; };
+  }, [request, billingPeriod, profile?.workspace.role]);
+
+  const handleShopifyReturn = useCallback((url: string) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "chatpilot:") return;
+      const result = parsed.searchParams.get("shopify_connection");
+      if (!result) return;
+      setNotice(result === "connected" ? "Shopify store connected." : "Shopify connection did not finish. Start again from this workspace.");
+      void refresh();
+    } catch {
+      // Ignore malformed or unrelated deep links.
+    }
+  }, [refresh]);
+
+  useEffect(() => {
+    let active = true;
+    const subscription = Linking.addEventListener("url", ({ url }) => handleShopifyReturn(url));
+    void Linking.getInitialURL().then((url) => {
+      if (active && url) handleShopifyReturn(url);
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [handleShopifyReturn]);
 
   const owner = profile?.workspace.role === "owner";
   const isPro = profile?.plan.toLowerCase() === "pro";
@@ -77,9 +129,10 @@ export default function SettingsScreen() {
       const acknowledgmentSettings = autoAckUseDefaults
         ? { auto_ack_use_defaults: true, auto_ack_enabled: null, auto_ack_delay_seconds: null, auto_ack_message: null }
         : { auto_ack_use_defaults: false, auto_ack_enabled: autoAckEnabled, auto_ack_delay_seconds: delaySeconds, auto_ack_message: autoAckMessage.trim() };
-      await request("/api/workspace", { method: "PATCH", body: JSON.stringify({ name: workspaceName.trim(), tone_preset: tone, ...acknowledgmentSettings }) });
+      await request("/api/workspace", { method: "PATCH", body: JSON.stringify({ name: workspaceName.trim(), tone_preset: tone, order_verification_method: verificationMethod, ...acknowledgmentSettings }) });
       const updated = await refreshProfile();
       setProfile(updated); setWorkspaceName(updated.workspace.name); setTone(updated.workspace.tone_preset);
+      setVerificationMethod(updated.workspace.order_verification_method);
       setAutoAckUseDefaults(updated.workspace.auto_ack_use_defaults);
       setAutoAckEnabled(updated.workspace.auto_ack_enabled);
       setAutoAckDelay(String(updated.workspace.auto_ack_delay_seconds));
@@ -127,6 +180,41 @@ export default function SettingsScreen() {
     setBusy(true); setError("");
     try { await request("/api/channels/email", { method: "DELETE" }); setNotice("Email channel disconnected."); await refresh(); }
     catch (reason) { setError(reason instanceof ApiError ? reason.message : "Could not disconnect email."); }
+    finally { setBusy(false); }
+  }
+
+  function confirmShopifyConnection() {
+    Alert.alert(
+      "Connect your Shopify store",
+      "Open Shopify in this browser and sign in as a store owner or administrator. Shopify will identify the store and ask you to approve read-only order access. ChatPilot does not scan browser tabs or ask for your Shopify password.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Continue to Shopify", onPress: () => void startShopifyConnection() },
+      ],
+    );
+  }
+
+  async function startShopifyConnection() {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await request<{ handoff_url: string }>("/api/shopify/connect/start", {
+        method: "POST", body: JSON.stringify({ client: "mobile" }),
+      });
+      const parsed = new URL(result.handoff_url);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("The Shopify connection link was invalid.");
+      await Linking.openURL(parsed.toString());
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : reason instanceof Error ? reason.message : "Could not open Shopify.");
+    } finally { setBusy(false); }
+  }
+
+  async function disconnectShopify() {
+    setBusy(true); setError("");
+    try {
+      await request("/api/shopify/connection", { method: "DELETE" });
+      await refresh();
+      setNotice("Shopify was disconnected from this workspace. Remove ChatPilot from the store’s Shopify admin apps to revoke its Shopify installation.");
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Could not disconnect Shopify."); }
     finally { setBusy(false); }
   }
 
@@ -185,6 +273,15 @@ export default function SettingsScreen() {
             {!owner && <Text style={styles.secondary}>Only a workspace owner can change these settings.</Text>}
           </Card>
           <Card>
+            <Text style={styles.label}>Order verification</Text>
+            <Text style={styles.secondary}>Customers must verify an order before its status can be shared. The code is sent to the contact saved on the Shopify order, and the customer replies in the existing support conversation.</Text>
+            <View style={styles.options}>
+              {(["phone", "email"] as const).map((method) => <Pressable key={method} accessibilityRole="radio" accessibilityState={{ checked: verificationMethod === method }} disabled={!owner || busy} onPress={() => setVerificationMethod(method)} style={[styles.option, verificationMethod === method && styles.optionSelected, !owner && styles.locked]}><Text style={[styles.optionText, verificationMethod === method && styles.optionTextSelected]}>{method === "phone" ? "Phone code (default)" : "Email code"}</Text></Pressable>)}
+            </View>
+            {!owner && <Text style={styles.secondary}>Only a workspace owner can change this setting.</Text>}
+            {owner && <Text style={styles.secondary}>The choice takes effect when you save workspace settings.</Text>}
+          </Card>
+          <Card>
             <Text style={styles.label}>Change password</Text>
             <Text style={styles.secondary}>You can change your password here without email setup. Enter your current password to confirm it’s your account.</Text>
             <Text style={styles.fieldLabel}>Current password</Text>
@@ -205,16 +302,44 @@ export default function SettingsScreen() {
             </>}
           </Card>
           <Card>
+            <Text style={styles.label}>Shopify store</Text>
+            <Text style={styles.secondary}>Connect one Shopify store to this workspace for read-only order status support.</Text>
+            {shopify.connected && shopify.shop ? <>
+              <Text style={styles.value}>{shopify.shop.name ?? shopify.shop.domain}</Text>
+              <Text style={styles.secondary}>{shopify.shop.domain} · {shopify.shop.status === "connected" ? "Connected" : "Reconnect required"}</Text>
+              {owner && <PrimaryButton label="Disconnect Shopify" busy={busy} onPress={disconnectShopify} />}
+            </> : <>
+              {owner && <PrimaryButton label={shopify.shop?.status === "reauth_required" ? "Reconnect Shopify" : "Connect Shopify"} busy={busy} disabled={!shopify.configured} onPress={confirmShopifyConnection} />}
+              {!owner && <Text style={styles.secondary}>Only a workspace owner can connect a Shopify store.</Text>}
+              {!shopify.configured && <Text style={styles.secondary}>Shopify connection is not available until the application owner configures the Shopify app.</Text>}
+            </>}
+            <Text style={styles.secondary}>Permission requested: {shopify.required_scope}. Shopify protected-customer-data access is also required before order contact verification can be used.</Text>
+          </Card>
+          <Card>
             <Text style={styles.label}>Plan and billing</Text>
             <Text style={styles.value}>{(billing?.plan ?? profile.plan).toUpperCase()} · {billing?.status ?? "Loading"}</Text>
             {!!billing?.current_period_end && <Text style={styles.secondary}>Current period ends {new Date(billing.current_period_end).toLocaleDateString()}</Text>}
             {owner && billing?.payments_enabled && (billing.plan.toLowerCase() === "pro" ? <PrimaryButton label="Manage billing" busy={busy} onPress={() => void openBilling("/api/billing/portal")} /> : <PrimaryButton label="View plans" busy={busy} onPress={() => void openBilling("/api/billing/checkout")} />)}
           </Card>
-          <Card>
-            <Text style={styles.label}>Usage this period</Text>
+          {owner && <Card>
+            <Text style={styles.label}>Usage and billing preview</Text>
+            <Text style={styles.secondary}>This is the same monthly calculation shown to the application owner. It is a preview; it does not charge your workspace.</Text>
+            <Text style={styles.fieldLabel}>Billing month (YYYY-MM)</Text>
+            <TextInput value={billingPeriod} onChangeText={setBillingPeriod} maxLength={7} autoCapitalize="none" keyboardType="numbers-and-punctuation" style={styles.input} accessibilityLabel="Billing month" />
+            {!usageBilling ? <Text style={styles.secondary}>Loading usage calculation…</Text> : <>
+              {!usageBilling.configured && <Text style={styles.secondary}>Usage is recorded, but the platform owner has not configured a rate card for this month.</Text>}
+              {usageBilling.configured && <>
+                <Text style={styles.value}>{usageBilling.currency?.toUpperCase()} {(usageBilling.total_micros! / 1_000_000).toFixed(2)} estimated charges</Text>
+                <Text style={styles.secondary}>Rate card v{usageBilling.rate_card?.version} · Calculation {usageBilling.calculation_id?.slice(0, 8)}</Text>
+                {usageBilling.meters.map((meter) => <Text key={meter.meter} style={styles.secondary}>{meter.meter}: {meter.used_units} used · {meter.included_units} included · {(meter.charge_micros / 1_000_000).toFixed(2)} charged</Text>)}
+              </>}
+              <Text style={styles.secondary}>Provider costs recorded: {(usageBilling.provider_cost_micros / 1_000_000).toFixed(2)} {usageBilling.currency?.toUpperCase() ?? "USD"} (shown separately, not added to your calculated charge).</Text>
+              {usageBilling.message_groups.map((group) => <Text key={`${group.channel}-${group.purpose}-${group.provider}-${group.outcome}`} style={styles.secondary}>{group.channel} · {group.purpose} · {group.provider} · {group.outcome}: {group.quantity}</Text>)}
+            </>}
+            <Text style={styles.label}>AI usage</Text>
             <Text style={styles.value}>AI drafts: {usage?.drafts_used ?? 0} used · {usage?.drafts_reserved ?? 0} reserved · {usage?.draft_limit ?? 0} limit</Text>
             <Text style={styles.secondary}>Approved AI replies: {usage?.value_metrics.approved_ai_replies ?? 0} · Helpful: {usage?.value_metrics.helpful_drafts ?? 0} · Needs improvement: {usage?.value_metrics.unhelpful_drafts ?? 0}</Text>
-          </Card>
+          </Card>}
           <Card>
             <Text style={styles.label}>Recent AI runs</Text>
             {usage?.recent_runs.length ? usage.recent_runs.slice(0, 5).map((run) => <View key={run.id} style={styles.run}><Text style={styles.runTitle}>{run.status} · {run.model}</Text><Text style={styles.secondary}>{new Date(run.created_at).toLocaleString()} · {run.cost_usd == null ? "Cost unavailable" : `$${run.cost_usd.toFixed(4)}`}</Text></View>) : <Text style={styles.secondary}>No AI runs recorded in this period.</Text>}

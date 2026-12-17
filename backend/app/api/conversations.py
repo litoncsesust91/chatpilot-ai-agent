@@ -12,6 +12,7 @@ from app.config import settings
 from app.db import get_db
 from app.models.ai_run import AiRun
 from app.models.conversation import Conversation, Message
+from app.models.shopify import ShopifyConnection
 from app.schemas.conversation import (
     ConversationCreate,
     ConversationDetail,
@@ -33,6 +34,7 @@ from app.services.auto_acknowledgments import schedule_auto_acknowledgment
 from app.services.channel_delivery import deliver_message
 from app.services.conversations import get_conversation, get_open_conversation_for_update
 from app.services.faq_search import search_faqs
+from app.services.order_verification import lookup_order_for_conversation
 from app.services.tenancy import workspace_conversation_query, workspace_message_query
 from app.services.usage import finalize_draft, reserve_draft
 
@@ -310,6 +312,30 @@ def create_draft(
     if repeated:
         return _existing_draft_response(db, context.workspace.id, run)
 
+    shopify_connection = (
+        db.scalar(
+            select(ShopifyConnection).where(
+                ShopifyConnection.workspace_id == context.workspace.id,
+                ShopifyConnection.status == "connected",
+            )
+        )
+        if settings.shopify_enabled
+        else None
+    )
+    db.commit()
+    order_lookup = (
+        (
+            lambda order_reference: lookup_order_for_conversation(
+                db,
+                workspace_id=context.workspace.id,
+                conversation=conversation,
+                order_reference=order_reference,
+            )
+        )
+        if shopify_connection
+        else None
+    )
+
     started = time.monotonic()
     try:
         result = draft_reply(
@@ -320,6 +346,7 @@ def create_draft(
             settings.ai_max_steps,
             settings.ai_run_timeout_seconds,
             context.workspace.tone_preset if context.plan == "pro" else "professional",
+            lookup_order=order_lookup,
         )
     except AIProviderError as error:
         finalize_draft(
@@ -364,7 +391,10 @@ def create_draft(
         context.workspace.id,
         {
             "reply": result.reply,
-            "citations": [{"faq_id": faq.id, "question": faq.question} for faq in result.citations],
+            "citations": [
+                *[{"faq_id": faq.id, "question": faq.question} for faq in result.citations],
+                *result.source_citations,
+            ],
             "escalated": result.escalated,
             "reason": result.reason,
             "prompt_tokens": result.prompt_tokens,

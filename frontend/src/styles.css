@@ -224,10 +224,40 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .usage-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
 .usage-table-wrap th { padding: 9px 8px; color: #8994a3; font-size: 9px; font-weight: 600; }
 .usage-table-wrap td { padding: 10px 8px; border-top: 1px solid #eef1f5; color: #536176; font-size: 10px; white-space: nowrap; }
+.control-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+.control-filters label, .period-picker { display: grid; gap: 5px; color: #536074; font-size: 10px; font-weight: 600; }
+.control-filters input, .control-filters select, .period-picker input, .rate-card-form input, .rate-card-form select { width: 100%; min-width: 90px; padding: 8px; border: 1px solid #dde3ec; border-radius: 7px; color: #303d51; background: #fff; font: inherit; font-size: 11px; }
+.usage-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: #7e8998; font-size: 10px; }
+.usage-pagination > div { display: flex; gap: 8px; }
+.usage-pagination button { padding: 7px 10px; }
+.rate-card-form { display: grid; gap: 13px; margin-top: 12px; }
+.rate-card-form .primary-button { justify-self: start; margin: 0; }
+.rate-card-form td input { min-width: 100px; }
+.rate-card-form td select { min-width: 130px; }
+.rate-card-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.rate-card-list p { margin: 0; padding: 7px 9px; border-radius: 7px; color: #64738a; background: #f4f6f9; font-size: 10px; }
+.billing-usage-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin: 16px 0; }
+.billing-usage-summary div { display: grid; gap: 5px; min-width: 0; padding: 11px; border: 1px solid #edf0f5; border-radius: 8px; background: #fafbfd; }
+.billing-usage-summary span { color: #7c899a; font-size: 9px; }
+.billing-usage-summary strong { overflow-wrap: anywhere; color: #293a54; font-size: 12px; }
+.billing-message-groups { margin-top: 12px; }
+.period-picker { min-width: 145px; }
 .plan-summary { display: grid; gap: 8px; margin-top: 25px; padding-top: 20px; border-top: 1px solid #edf0f4; }
 .plan-summary span, .plan-summary small { color: #7e8998; font-size: 11px; }
 .plan-summary strong { color: #27364e; font-size: 14px; text-transform: capitalize; }
+.shopify-connection-panel { display: grid; gap: 12px; padding: 22px; border: 1px solid #e7ebf1; border-radius: 13px; background: #fff; }
+.shopify-connection-panel .billing-heading { margin-bottom: 3px; }
+.shopify-connection-panel .billing-disabled { margin-top: 0; }
+.shopify-connection-panel .primary-button { justify-self: start; margin: 0; }
+.shopify-connection-panel .connected-account { margin: 0; }
+.shopify-connection-panel .form-error, .shopify-connection-panel .form-success { margin: 0; }
+.shopify-modal-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(20 31 49 / 58%); }
+.shopify-modal { width: min(100%, 480px); padding: 24px; border: 1px solid #e5eaf1; border-radius: 15px; background: #fff; box-shadow: 0 24px 80px rgb(10 20 35 / 25%); }
+.shopify-modal h2 { margin: 0; color: #293a54; font-size: 18px; }
+.shopify-modal p { color: #66758a; font-size: 12px; line-height: 1.65; }
+.shopify-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
+.shopify-modal-actions button { margin: 0; }
 @media (max-width: 900px) { .app-shell { grid-template-columns: 68px minmax(0, 1fr); } .app-sidebar { padding: 13px 7px; } .sidebar-workspace { justify-content: center; padding: 8px 0 17px; } .sidebar-workspace div, .sidebar-bottom div { display: none; } .app-sidebar nav button { justify-content: center; padding: 12px 5px; font-size: 0; } .app-sidebar nav button span { font-size: 17px; } .sidebar-bottom { justify-content: center; flex-wrap: wrap; } .signout-icon { width: 100%; } .app-main { padding: 23px 18px; } .knowledge-grid { grid-template-columns: 1fr; } }
 @media (max-width: 800px) { .meta-provider-grid { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .inbox-layout { grid-template-columns: 1fr; } .conversation-list { max-height: 230px; overflow: auto; } .thread-panel { min-height: 500px; } .page-title { align-items: flex-start; flex-direction: column; } .new-conversation-fields, .workspace-metrics, .value-metrics { grid-template-columns: 1fr 1fr; } .new-conversation .full-field { grid-column: auto; } .thread-heading { align-items: flex-start; flex-direction: column; } }
-@media (max-width: 620px) { .settings-panel, .email-channel-panel, .meta-channel-panel, .billing-panel, .usage-panel { padding: 16px; } }
+@media (max-width: 620px) { .inbox-layout { grid-template-columns: 1fr; } .conversation-list { max-height: 230px; overflow: auto; } .thread-panel { min-height: 500px; } .page-title { align-items: flex-start; flex-direction: column; } .new-conversation-fields, .workspace-metrics, .value-metrics { grid-template-columns: 1fr 1fr; } .new-conversation .full-field { grid-column: auto; } .thread-heading { align-items: flex-start; flex-direction: column; } .usage-pagination { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 620px) { .settings-panel, .email-channel-panel, .meta-channel-panel, .shopify-connection-panel, .billing-panel, .usage-panel { padding: 16px; } }

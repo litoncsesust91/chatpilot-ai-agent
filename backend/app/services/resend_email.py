@@ -87,6 +87,31 @@ class ResendEmailProvider:
             idempotency_key=idempotency_key,
         )
 
+    def send_order_verification_code(
+        self, to_address: str, code: str, idempotency_key: str
+    ) -> str | None:
+        result = self._request(
+            "POST",
+            "/emails",
+            {
+                "from": settings.resend_from_address,
+                "to": [to_address],
+                "subject": "Your order verification code",
+                "text": (
+                    f"Your one-time order verification code is {code}. It expires in 10 minutes. "
+                    "Reply with the code in your existing support conversation. "
+                    "Do not share this code with anyone."
+                ),
+            },
+            idempotency_key=idempotency_key,
+        )
+        provider_id = result.get("id")
+        return (
+            provider_id
+            if isinstance(provider_id, str) and _is_safe_email_id(provider_id)
+            else None
+        )
+
     def send_reply(
         self,
         to_address: str,

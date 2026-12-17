@@ -62,6 +62,7 @@ export type Workspace = {
   name: string;
   role: string;
   tone_preset: string;
+  order_verification_method: "phone" | "email";
   auto_ack_use_defaults: boolean;
   auto_ack_enabled: boolean;
   auto_ack_delay_seconds: number;
@@ -122,7 +123,7 @@ export type ConversationMessage = {
   content: string;
   status: string;
   delivery_error_code: string | null;
-  citations: { faq_id: string; question: string }[];
+  citations: { faq_id: string; question: string; source?: string }[];
   feedback?: string | null;
   created_at: string;
 };

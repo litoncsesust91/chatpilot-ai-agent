@@ -1,0 +1,82 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.models.usage_billing import UsageRateCard
+from app.models.user import User
+from app.schemas.usage_billing import UsageRateCardCreate
+from app.services.platform_access import require_platform_admin
+from app.services.usage_billing import (
+    create_rate_card,
+    platform_workspace_rows,
+    rate_card_payload,
+)
+
+router = APIRouter(prefix="/api/platform", tags=["platform administration"])
+
+
+@router.get("/control-room")
+def control_room(
+    period: str | None = Query(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+    search: str | None = Query(default=None, max_length=120),
+    channel: Literal["sms", "email"] | None = None,
+    purpose: str | None = Query(default=None, max_length=40),
+    provider: str | None = Query(default=None, max_length=40),
+    outcome: Literal["accepted", "delivered", "failed", "undelivered", "unknown"] | None = None,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    context: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    del context
+    try:
+        return platform_workspace_rows(
+            db,
+            period=period,
+            search=search,
+            channel=channel,
+            purpose=purpose,
+            provider=provider,
+            outcome=outcome,
+            offset=offset,
+            limit=limit,
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_period", "message": "Choose a valid month."},
+        ) from error
+
+
+@router.get("/billing/rate-cards")
+def list_rate_cards(
+    context: User = Depends(require_platform_admin), db: Session = Depends(get_db)
+) -> dict[str, object]:
+    del context
+    cards = db.scalars(select(UsageRateCard).order_by(UsageRateCard.version.desc()).limit(50)).all()
+    return {"rate_cards": [rate_card_payload(db, card) for card in cards]}
+
+
+@router.post("/billing/rate-cards", status_code=201)
+def add_rate_card(
+    payload: UsageRateCardCreate,
+    context: User = Depends(require_platform_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    try:
+        card = create_rate_card(
+            db,
+            creator_user_id=context.id,
+            effective_month=payload.effective_month,
+            currency=payload.currency,
+            rates=[rate.model_dump() for rate in payload.rates],
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "rate_card_conflict", "message": str(error)},
+        ) from error
+    return rate_card_payload(db, card)

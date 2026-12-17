@@ -9,8 +9,10 @@ from app.models.email_channel import EmailChannel
 from app.models.faq import FAQ
 from app.models.membership import Membership
 from app.models.password_reset import PasswordResetToken
+from app.models.shopify import OrderVerificationChallenge, ShopifyConnection, ShopifyOAuthState
 from app.models.subscription import Subscription
 from app.models.usage import UsageCounter, UsageReservation
+from app.models.usage_billing import BillingCalculation, MessageUsageEvent, UsageRate, UsageRateCard
 from app.models.user import User, UserSession
 from app.models.webhook_event import WebhookEvent
 from app.models.workspace import Workspace
@@ -27,8 +29,15 @@ __all__ = [
     "FAQ",
     "Membership",
     "PasswordResetToken",
+    "OrderVerificationChallenge",
     "Message",
+    "ShopifyConnection",
+    "ShopifyOAuthState",
     "Subscription",
+    "BillingCalculation",
+    "MessageUsageEvent",
+    "UsageRate",
+    "UsageRateCard",
     "UsageCounter",
     "UsageReservation",
     "User",

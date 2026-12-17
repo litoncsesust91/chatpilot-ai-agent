@@ -62,6 +62,7 @@ def create_app() -> FastAPI:
             "/api/auth/password-reset/complete",
             "/api/webhooks/stripe",
             "/api/webhooks/resend",
+            "/api/shopify/webhooks/app/uninstalled",
         }
         if unsafe_method and not exempt_path and request.cookies.get("chatpilot_session"):
             csrf_cookie = request.cookies.get("chatpilot_csrf", "")
@@ -137,7 +138,9 @@ def create_app() -> FastAPI:
     from app.api.faqs import router as faqs_router
     from app.api.messages import router as messages_router
     from app.api.meta_webhook import router as meta_webhook_router
+    from app.api.platform import router as platform_router
     from app.api.resend_webhook import router as resend_webhook_router
+    from app.api.shopify import router as shopify_router
     from app.api.usage import router as usage_router
     from app.api.workspace import router as workspace_router
 
@@ -154,6 +157,8 @@ def create_app() -> FastAPI:
     application.include_router(email_channels_router)
     application.include_router(resend_webhook_router)
     application.include_router(usage_router)
+    application.include_router(platform_router)
+    application.include_router(shopify_router)
 
     static_root = Path(__file__).resolve().parent / "static"
 

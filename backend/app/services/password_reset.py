@@ -103,7 +103,7 @@ def complete_password_reset(
         )
         .values(used_at=now)
     )
-    if claimed.rowcount != 1:
+    if getattr(claimed, "rowcount", 0) != 1:
         db.rollback()
         reset_complete_limiter.record_failure(client_ip)
         raise HTTPException(status_code=400, detail=INVALID_TOKEN_MESSAGE)

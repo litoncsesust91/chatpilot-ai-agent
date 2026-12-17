@@ -4,9 +4,11 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.auto_acknowledgment import AutoAcknowledgment
 from app.models.conversation import Conversation, Message
 from app.models.email_channel import EmailChannel
 from app.services.resend_email import EmailProviderError, ResendEmailProvider, resend_ready
+from app.services.usage_billing import record_message_usage
 
 IDEMPOTENCY_WINDOW = timedelta(hours=23)
 MAX_DELIVERY_ATTEMPTS = 8
@@ -118,6 +120,23 @@ def deliver_email_message(
     subject = conversation.subject
     recipient = conversation.customer_email
     content = message.content
+    is_auto_ack = db.scalar(
+        select(AutoAcknowledgment.id).where(
+            AutoAcknowledgment.workspace_id == workspace_id,
+            AutoAcknowledgment.response_message_id == message.id,
+        )
+    )
+    usage_purpose = "auto_acknowledgment" if is_auto_ack else "customer_reply"
+    usage_key = f"email-send:{message.id}"
+    record_message_usage(
+        db,
+        workspace_id=workspace_id,
+        event_key=usage_key,
+        channel="email",
+        purpose=usage_purpose,
+        provider="resend",
+        outcome="unknown",
+    )
     db.commit()
 
     try:
@@ -140,6 +159,15 @@ def deliver_email_message(
             current.delivery_error_code = error.code
             if not error.retryable:
                 current.status = "failed"
+            record_message_usage(
+                db,
+                workspace_id=workspace_id,
+                event_key=usage_key,
+                channel="email",
+                purpose=usage_purpose,
+                provider="resend",
+                outcome="unknown" if error.retryable else "failed",
+            )
             db.commit()
         if current is None:
             raise HTTPException(
@@ -169,6 +197,16 @@ def deliver_email_message(
     current.delivery_error_code = None
     current.external_message_id = external_message_id or current.external_message_id
     current.delivery_error_code = None
+    record_message_usage(
+        db,
+        workspace_id=workspace_id,
+        event_key=usage_key,
+        channel="email",
+        purpose=usage_purpose,
+        provider="resend",
+        outcome="accepted",
+        provider_message_id=external_message_id,
+    )
     db.commit()
     db.refresh(current)
     return current
