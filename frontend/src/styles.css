@@ -27,6 +27,7 @@ h2 { margin: 13px 0 7px; color: #1d2d46; font-size: 16px; font-weight: 700; }
 .auth-card input { width: 100%; padding: 11px 12px; border: 1px solid #d8dfe9; border-radius: 9px; color: #202b3a; background: #fff; font: inherit; outline: none; }
 .auth-card input:focus { border-color: #5590f4; box-shadow: 0 0 0 3px #4285f426; }
 .auth-inline-link, .auth-back { padding: 5px 0 0; border: 0; color: #2468df; background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.auth-inline-link { justify-self: center; }
 .auth-back { padding: 0; }
 .auth-notice { padding: 11px 12px; border-radius: 9px; color: #245e43; background: #eff9f2; font-size: 13px; line-height: 1.5; }
 .auth-warning { padding: 11px 12px; border-radius: 9px; color: #795c18; background: #fff8e7; font-size: 12px; line-height: 1.5; }

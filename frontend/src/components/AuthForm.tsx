@@ -86,15 +86,14 @@ export default function AuthForm({ onAuthenticated, initialResetToken = "" }: Pr
           <label>Your name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></label>
           <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} maxLength={120} placeholder="My shop" /></label>
         </>}
-        {mode !== "reset" && <div className="auth-email-field"><label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} /></label>
-          {mode === "login" && <button className="auth-inline-link" type="button" onClick={() => changeMode("forgot")}>Forgot password?</button>}
-        </div>}
+        {mode !== "reset" && <div className="auth-email-field"><label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} /></label></div>}
         {mode === "reset" && <label>Reset token<input value={resetToken} onChange={(event) => setResetToken(event.target.value)} required minLength={20} maxLength={128} /></label>}
         {mode !== "forgot" && <label>{mode === "reset" ? "New password" : "Password"}<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={mode === "login" ? 1 : 12} maxLength={128} /></label>}
         {mode === "signup" && <p className="auth-footnote">Use at least 12 characters.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         <button className="primary-button" type="submit" disabled={loading}>{loading ? "Please wait…" : mode === "signup" ? "Create workspace" : mode === "login" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Reset password"}</button>
+        {mode === "login" && <button className="auth-inline-link" type="button" onClick={() => changeMode("forgot")}>Forgot password?</button>}
       </form>
       {(mode === "signup" || mode === "login") && <p className="auth-footnote">Replies are drafts. A person reviews before anything is sent.</p>}
     </section>
