@@ -42,6 +42,7 @@ type Props = {
 };
 
 export default function SettingsPage({ workspace, plan, usage }: Props) {
+  const [activeSection, setActiveSection] = useState<"workspace" | "security" | "channels" | "billing" | "usage">("workspace");
   const [name, setName] = useState(workspace.name);
   const [tonePreset, setTonePreset] = useState(workspace.tone_preset);
   const [verificationMethod, setVerificationMethod] = useState<"phone" | "email">(workspace.order_verification_method);
@@ -57,6 +58,16 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+
+  function selectSection(section: "workspace" | "security" | "channels" | "billing" | "usage") {
+    if (section !== "security") {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordError("");
+    }
+    setActiveSection(section);
+  }
 
   useEffect(() => {
     setName(workspace.name);
@@ -158,7 +169,16 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
         <div><p className="eyebrow">WORKSPACE PREFERENCES</p><h1>Settings</h1><p>Manage your workspace and current plan.</p></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="settings-grid">
+      <div className="settings-layout">
+        <nav className="settings-submenu" aria-label="Settings sections">
+          <button type="button" className={activeSection === "workspace" ? "selected" : ""} aria-current={activeSection === "workspace" ? "page" : undefined} onClick={() => selectSection("workspace")}>Workspace</button>
+          <button type="button" className={activeSection === "security" ? "selected" : ""} aria-current={activeSection === "security" ? "page" : undefined} onClick={() => selectSection("security")}>Change password</button>
+          <button type="button" className={activeSection === "channels" ? "selected" : ""} aria-current={activeSection === "channels" ? "page" : undefined} onClick={() => selectSection("channels")}>Channels</button>
+          <button type="button" className={activeSection === "billing" ? "selected" : ""} aria-current={activeSection === "billing" ? "page" : undefined} onClick={() => selectSection("billing")}>Billing</button>
+          <button type="button" className={activeSection === "usage" ? "selected" : ""} aria-current={activeSection === "usage" ? "page" : undefined} onClick={() => selectSection("usage")}>Usage and value</button>
+        </nav>
+        <div className="settings-content">
+        {activeSection === "workspace" && <div className="settings-grid">
         <section className="panel settings-panel">
           <h2>Workspace profile</h2>
           <form onSubmit={(event) => void saveWorkspace(event)}>
@@ -187,7 +207,8 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
           </form>
           <div className="plan-summary"><span>Current plan</span><strong>{plan}</strong><small>{usage.drafts_used} of {usage.draft_limit} AI drafts used this month</small></div>
         </section>
-        <section className="panel settings-panel password-settings-panel">
+        </div>}
+        {activeSection === "security" && <section className="panel settings-panel password-settings-panel">
           <h2>Change password</h2>
           <p className="billing-disabled">You can change your password here without email setup. Enter your current password to confirm it’s your account.</p>
           <form onSubmit={(event) => void savePassword(event)}>
@@ -198,12 +219,17 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
             {passwordNotice && <p className="form-success" role="status">{passwordNotice}</p>}
             <button className="primary-button" disabled={passwordBusy}>{passwordBusy ? "Saving…" : "Change password"}</button>
           </form>
-        </section>
+        </section>}
+        {activeSection === "channels" && <div className="settings-grid">
         <EmailChannelPanel owner={workspace.role === "owner"} />
         <MetaChannelsPanel owner={workspace.role === "owner"} />
         <ShopifyConnectionPanel owner={workspace.role === "owner"} />
-        <BillingPanel />
-        {workspace.role === "owner" && <UsageBillingPanel />}
+        </div>}
+        {activeSection === "billing" && <div className="settings-grid">
+          <BillingPanel />
+          {workspace.role === "owner" && <UsageBillingPanel />}
+        </div>}
+        {activeSection === "usage" && <div className="settings-grid">
         <section className="panel usage-panel">
           <div className="billing-heading"><div><h2>Product value this period</h2><p>Use these workflow signals to assess whether ChatPilot saves support time.</p></div></div>
           <div className="value-metrics">
@@ -221,6 +247,8 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
             </tbody></table></div>
           ) : <p className="billing-disabled">No AI runs yet.</p>}
         </section>
+        </div>}
+        </div>
       </div>
     </div>
   );

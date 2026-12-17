@@ -178,6 +178,14 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .settings-panel .checkbox-label input { width: auto; margin: 0; }
 .settings-panel .primary-button { justify-self: start; margin: 0; font-size: 11px; }
 .settings-grid { display: grid; width: 100%; max-width: 980px; gap: 15px; }
+.settings-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: start; gap: 18px; }
+.settings-submenu { position: sticky; top: 18px; display: grid; gap: 5px; padding: 8px; border: 1px solid #e7ebf1; border-radius: 12px; background: #fff; }
+.settings-submenu button { width: 100%; padding: 10px 11px; border: 0; border-radius: 8px; color: #617087; background: transparent; cursor: pointer; text-align: left; font: inherit; font-size: 11px; font-weight: 600; }
+.settings-submenu button:hover { color: #2c5eaf; background: #f5f8fd; }
+.settings-submenu button.selected { color: #245fc1; background: #edf4ff; }
+.settings-content { min-width: 0; }
+.settings-content > .settings-grid { max-width: none; }
+.settings-content > .settings-panel { max-width: 760px; }
 .meta-channel-panel { width: 100%; max-width: none; }
 .email-channel-panel, .meta-channel-panel { padding: 20px; }
 .meta-provider-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -264,6 +272,7 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .shopify-modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; }
 .shopify-modal-actions button { margin: 0; }
 @media (max-width: 900px) { .app-shell { grid-template-columns: 68px minmax(0, 1fr); } .app-sidebar { padding: 13px 7px; } .sidebar-workspace { justify-content: center; padding: 8px 0 17px; } .sidebar-workspace div, .sidebar-bottom div { display: none; } .app-sidebar nav button { justify-content: center; padding: 12px 5px; font-size: 0; } .app-sidebar nav button span { font-size: 17px; } .sidebar-bottom { justify-content: center; flex-wrap: wrap; } .signout-icon { width: 100%; } .app-main { padding: 23px 18px; } .knowledge-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; } .settings-submenu { position: static; display: flex; overflow-x: auto; gap: 4px; padding: 6px; } .settings-submenu button { flex: 0 0 auto; width: auto; white-space: nowrap; } }
 @media (max-width: 800px) { .meta-provider-grid { grid-template-columns: 1fr; } }
 @media (max-width: 620px) { .inbox-layout { grid-template-columns: 1fr; } .conversation-list { max-height: 230px; overflow: auto; } .thread-panel { min-height: 500px; } .page-title { align-items: flex-start; flex-direction: column; } .new-conversation-fields, .workspace-metrics, .value-metrics { grid-template-columns: 1fr 1fr; } .new-conversation .full-field { grid-column: auto; } .thread-heading { align-items: flex-start; flex-direction: column; } .usage-pagination { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 620px) { .settings-panel, .email-channel-panel, .meta-channel-panel, .shopify-connection-panel, .billing-panel, .usage-panel { padding: 16px; } }
