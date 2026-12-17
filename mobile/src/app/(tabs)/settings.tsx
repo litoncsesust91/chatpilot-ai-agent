@@ -20,6 +20,9 @@ export default function SettingsScreen() {
   const [autoAckEnabled, setAutoAckEnabled] = useState(true);
   const [autoAckDelay, setAutoAckDelay] = useState("60");
   const [autoAckMessage, setAutoAckMessage] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [email, setEmail] = useState<EmailChannel>({ connected: false, inbound_address: null, provider_ready: false, last_received_at: null });
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [error, setError] = useState("");
@@ -83,6 +86,24 @@ export default function SettingsScreen() {
       setAutoAckMessage(updated.workspace.auto_ack_message);
       setNotice("Workspace settings saved.");
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Could not save workspace settings."); }
+    finally { setBusy(false); }
+  }
+
+  async function changePassword() {
+    setError(""); setNotice("");
+    if (newPassword !== confirmPassword) {
+      setError("The new passwords do not match.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await request<{ message: string }>("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      setNotice(result.message);
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : "Could not change your password."); }
     finally { setBusy(false); }
   }
 
@@ -162,6 +183,17 @@ export default function SettingsScreen() {
             </> : <Text style={styles.secondary}>Only a workspace owner can change these settings.</Text>}
             {owner && <PrimaryButton label="Save workspace settings" busy={busy} disabled={!workspaceName.trim()} onPress={() => void saveWorkspace()} />}
             {!owner && <Text style={styles.secondary}>Only a workspace owner can change these settings.</Text>}
+          </Card>
+          <Card>
+            <Text style={styles.label}>Change password</Text>
+            <Text style={styles.secondary}>You can change your password here without email setup. Enter your current password to confirm it’s your account.</Text>
+            <Text style={styles.fieldLabel}>Current password</Text>
+            <TextInput value={currentPassword} onChangeText={setCurrentPassword} editable={!busy} secureTextEntry autoComplete="current-password" maxLength={128} style={styles.input} accessibilityLabel="Current password" />
+            <Text style={styles.fieldLabel}>New password (12 characters minimum)</Text>
+            <TextInput value={newPassword} onChangeText={setNewPassword} editable={!busy} secureTextEntry autoComplete="new-password" maxLength={128} style={styles.input} accessibilityLabel="New password" />
+            <Text style={styles.fieldLabel}>Confirm new password</Text>
+            <TextInput value={confirmPassword} onChangeText={setConfirmPassword} editable={!busy} secureTextEntry autoComplete="new-password" maxLength={128} style={styles.input} accessibilityLabel="Confirm new password" />
+            <PrimaryButton label="Change password" busy={busy} disabled={newPassword.length < 12 || !currentPassword || !confirmPassword} onPress={() => void changePassword()} />
           </Card>
           <Card>
             <Text style={styles.label}>Email connection</Text>

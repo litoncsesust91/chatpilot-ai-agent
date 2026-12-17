@@ -29,6 +29,10 @@ export function AuthScreen() {
     setNotice("");
     try {
       if (recoveryMode) {
+        if (!recoveryEnabled) {
+          setError("Password reset email isn’t configured, so your request was not sent. Contact your administrator.");
+          return;
+        }
         const result = await api<{ message: string }>("/api/auth/password-reset/request", null, {
           method: "POST", body: JSON.stringify({ email: email.trim() }),
         });
@@ -52,6 +56,7 @@ export function AuthScreen() {
         <Text style={styles.eyebrow}>CHATPILOT AI AGENT</Text>
         <Text style={styles.title}>{recoveryMode ? "Reset your password" : mode === "signup" ? "Start your support workspace" : "Welcome back"}</Text>
         <Text style={styles.subtitle}>{recoveryMode ? "Enter your account email. If it matches, we’ll email you a single-use reset link." : "Grounded support drafts, reviewed by your team."}</Text>
+        {recoveryMode && !recoveryEnabled ? <Text style={styles.warning}>Password reset email isn’t configured yet. You can enter your email, but a reset link cannot be sent until the administrator sets it up.</Text> : null}
 
         {!recoveryMode && mode === "signup" && <>
           <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
@@ -67,7 +72,7 @@ export function AuthScreen() {
           {busy ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>{recoveryMode ? "Send reset link" : mode === "signup" ? "Create workspace" : "Sign in"}</Text>}
         </Pressable>
         {recoveryMode ? <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setRecoveryMode(false); }}><Text style={styles.switchText}>Back to sign in</Text></Pressable> : <>
-          {mode === "login" && recoveryEnabled && <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setRecoveryMode(true); }}><Text style={styles.switchText}>Forgot password?</Text></Pressable>}
+          {mode === "login" && <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setRecoveryMode(true); }}><Text style={styles.switchText}>Forgot password?</Text></Pressable>}
           <Pressable style={styles.switchButton} onPress={() => { setError(""); setNotice(""); setMode(mode === "signup" ? "login" : "signup"); }}>
             <Text style={styles.switchText}>{mode === "signup" ? "Already have an account? Sign in" : "New to ChatPilot? Create an account"}</Text>
           </Pressable>
@@ -123,6 +128,7 @@ const styles = StyleSheet.create({
   helper: { color: colors.muted, fontSize: 12, marginTop: -8, marginBottom: 14 },
   error: { color: colors.danger, backgroundColor: "#fff1f0", padding: 12, borderRadius: 10, marginBottom: 12 },
   notice: { color: "#245e43", backgroundColor: "#eff9f2", padding: 12, borderRadius: 10, marginBottom: 12, lineHeight: 19 },
+  warning: { color: "#795c18", backgroundColor: "#fff8e7", padding: 12, borderRadius: 10, marginBottom: 12, lineHeight: 19 },
   primaryButton: { minHeight: 50, borderRadius: 12, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", marginTop: 7 },
   primaryText: { color: "white", fontSize: 15, fontWeight: "800" },
   disabled: { opacity: 0.65 },

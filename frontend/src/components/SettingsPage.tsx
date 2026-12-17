@@ -45,6 +45,12 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
   const [autoAckEnabled, setAutoAckEnabled] = useState(workspace.auto_ack_enabled);
   const [autoAckDelay, setAutoAckDelay] = useState(workspace.auto_ack_delay_seconds);
   const [autoAckMessage, setAutoAckMessage] = useState(workspace.auto_ack_message);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordNotice, setPasswordNotice] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
@@ -111,6 +117,31 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
     }
   }
 
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordNotice("");
+    if (newPassword !== confirmPassword) {
+      setPasswordError("The new passwords do not match.");
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      const result = await api<{ message: string }>("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordNotice(result.message);
+    } catch (reason) {
+      setPasswordError(reason instanceof ApiError ? reason.message : "Could not change your password.");
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
   return (
     <div className="page-layout">
       <div className="page-title">
@@ -140,6 +171,18 @@ export default function SettingsPage({ workspace, plan, usage }: Props) {
             {saved && <span className="form-success" role="status">Settings saved.</span>}
           </form>
           <div className="plan-summary"><span>Current plan</span><strong>{plan}</strong><small>{usage.drafts_used} of {usage.draft_limit} AI drafts used this month</small></div>
+        </section>
+        <section className="panel settings-panel password-settings-panel">
+          <h2>Change password</h2>
+          <p className="billing-disabled">You can change your password here without email setup. Enter your current password to confirm it’s your account.</p>
+          <form onSubmit={(event) => void savePassword(event)}>
+            <label>Current password<input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required maxLength={128} /></label>
+            <label>New password<input type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required minLength={12} maxLength={128} /></label>
+            <label>Confirm new password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required minLength={12} maxLength={128} /></label>
+            {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
+            {passwordNotice && <p className="form-success" role="status">{passwordNotice}</p>}
+            <button className="primary-button" disabled={passwordBusy}>{passwordBusy ? "Saving…" : "Change password"}</button>
+          </form>
         </section>
         <EmailChannelPanel owner={workspace.role === "owner"} />
         <MetaChannelsPanel owner={workspace.role === "owner"} />

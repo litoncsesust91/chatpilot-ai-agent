@@ -61,3 +61,7 @@ Store values only in the host's secret manager. Do not enable billing or email u
 8. Verify the database backup and restoration process. Review privacy, retention, support, and incident-response procedures before inviting real users.
 
 Record the public URL, deployment commit, migration revision, test results, and any provider-specific deviations in the release notes. A successful staging smoke check is not customer validation and does not validate the proposed $19 price. Complete the interview workflow in `customer-validation.md` before opening self-serve paid signup.
+
+
+
+/bin/sh -c alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log

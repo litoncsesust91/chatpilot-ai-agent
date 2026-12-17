@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -8,16 +8,18 @@ from app.api.dependencies import (
     SESSION_COOKIE,
     CurrentWorkspace,
     get_current_context,
+    request_session_token,
     require_csrf,
 )
 from app.db import get_db
 from app.schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     PasswordResetCompleteRequest,
     PasswordResetRequest,
     SignupRequest,
 )
-from app.services.auth import login, login_mobile, signup, signup_mobile
+from app.services.auth import change_password, login, login_mobile, signup, signup_mobile
 from app.services.password_reset import (
     complete_password_reset,
     password_reset_config,
@@ -29,6 +31,22 @@ from app.services.workspace_preferences import auto_ack_preferences
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 mobile_router = APIRouter(prefix="/api/mobile/auth", tags=["mobile-auth"])
+
+
+@router.post("/change-password", dependencies=[Depends(require_csrf)])
+def change_password_route(
+    payload: ChangePasswordRequest,
+    request: Request,
+    context: CurrentWorkspace = Depends(get_current_context),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    result = get_session_user(db, request_session_token(request))
+    if result is None or result[1].id != context.user.id:
+        raise HTTPException(status_code=401, detail="Sign in to continue.")
+    session, _user = result
+    return change_password(
+        db, context.user, session, payload.current_password, payload.new_password
+    )
 
 
 @router.get("/password-reset/config")

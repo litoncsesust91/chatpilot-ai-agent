@@ -33,6 +33,10 @@ export default function AuthForm({ onAuthenticated, initialResetToken = "" }: Pr
     setLoading(true);
     try {
       if (mode === "forgot") {
+        if (!recoveryEnabled) {
+          setError("Password reset email isn’t configured, so your request was not sent. Contact your administrator.");
+          return;
+        }
         const result = await api<{ message: string }>("/api/auth/password-reset/request", {
           method: "POST", body: JSON.stringify({ email }),
         });
@@ -75,14 +79,15 @@ export default function AuthForm({ onAuthenticated, initialResetToken = "" }: Pr
         <button type="button" role="tab" aria-selected={mode === "login"} onClick={() => changeMode("login")}>Sign in</button>
       </div> : <button className="auth-back" type="button" onClick={() => changeMode("login")}>← Back to sign in</button>}
       <h2 id="auth-title">{mode === "signup" ? "Start your workspace" : mode === "login" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Choose a new password"}</h2>
-      <p className="auth-hint">{mode === "signup" ? "Your support knowledge stays private to your workspace." : mode === "login" ? "Sign in to continue to your support inbox." : mode === "forgot" ? "Enter your account email and we’ll send a reset link if an account matches." : `This single-use reset link expires in ${resetExpiryMinutes} minutes.`}</p>
+      <p className="auth-hint">{mode === "signup" ? "Your support knowledge stays private to your workspace." : mode === "login" ? "Sign in to continue to your support inbox." : mode === "forgot" ? "Enter your account email to request a reset link." : `This single-use reset link expires in ${resetExpiryMinutes} minutes.`}</p>
+      {mode === "forgot" && !recoveryEnabled && <p className="auth-warning" role="status">Password reset email isn’t configured yet. You can submit your email, but we can’t send a reset link until the administrator sets it up.</p>}
       <form onSubmit={submit}>
         {mode === "signup" && <>
           <label>Your name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></label>
           <label>Workspace name<input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} maxLength={120} placeholder="My shop" /></label>
         </>}
         {mode !== "reset" && <div className="auth-email-field"><label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} /></label>
-          {mode === "login" && recoveryEnabled && <button className="auth-inline-link" type="button" onClick={() => changeMode("forgot")}>Forgot password?</button>}
+          {mode === "login" && <button className="auth-inline-link" type="button" onClick={() => changeMode("forgot")}>Forgot password?</button>}
         </div>}
         {mode === "reset" && <label>Reset token<input value={resetToken} onChange={(event) => setResetToken(event.target.value)} required minLength={20} maxLength={128} /></label>}
         {mode !== "forgot" && <label>{mode === "reset" ? "New password" : "Password"}<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required minLength={mode === "login" ? 1 : 12} maxLength={128} /></label>}

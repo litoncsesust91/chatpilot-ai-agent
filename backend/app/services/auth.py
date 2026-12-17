@@ -1,16 +1,18 @@
 import re
 import secrets
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.membership import Membership
+from app.models.password_reset import PasswordResetToken
 from app.models.subscription import Subscription
-from app.models.user import User
+from app.models.user import User, UserSession
 from app.models.workspace import Workspace
 from app.services.passwords import hash_password, verify_password
 from app.services.rate_limit import login_limiter
@@ -114,6 +116,37 @@ def login(
 def login_mobile(db: Session, email: str, password: str, request: Request) -> dict[str, object]:
     user_data, token = _authenticate_and_create_session(db, email, password, request)
     return _mobile_session_response(user_data, token)
+
+
+def change_password(
+    db: Session, user: User, current_session: UserSession, current_password: str, new_password: str
+) -> dict[str, str]:
+    if not verify_password(user.password_hash, current_password):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "current_password_invalid",
+                "message": "Current password is incorrect.",
+            },
+        )
+    user.password_hash = hash_password(new_password)
+    now = datetime.now(UTC)
+    db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.id != current_session.id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+    db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    db.commit()
+    return {"message": "Password changed successfully."}
 
 
 def _authenticate_and_create_session(
