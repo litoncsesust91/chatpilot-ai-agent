@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { ApiError, type ConversationSummary } from "../../lib/api";
@@ -14,6 +14,8 @@ export default function InboxScreen() {
   const [status, setStatus] = useState<"open" | "closed">("open");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,25 +25,47 @@ export default function InboxScreen() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const requestSequence = useRef(0);
 
   const refresh = useCallback(async (nextPage = 1, append = false) => {
+    const requestId = ++requestSequence.current;
     try {
-      const result = await request<ConversationPage>(`/api/conversations?status=${status}&page=${nextPage}&page_size=25`);
+      const search = searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : "";
+      const result = await request<ConversationPage>(`/api/conversations?status=${status}&page=${nextPage}&page_size=25${search}`);
+      if (requestId !== requestSequence.current) return;
       setItems((current) => append ? [...current, ...result.items] : result.items);
       setPage(result.page);
       setTotal(result.total);
       setError("");
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Could not load conversations.");
+      if (requestId === requestSequence.current) {
+        setError(reason instanceof ApiError ? reason.message : "Could not load conversations.");
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === requestSequence.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [request, status]);
+  }, [request, searchTerm, status]);
 
   // This starts an asynchronous request; state changes only after the network response.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      const nextTerm = searchInput.trim();
+      if (nextTerm !== searchTerm) {
+        setItems([]);
+        setPage(1);
+        setTotal(0);
+        setLoading(true);
+        setSearchTerm(nextTerm);
+      }
+    }, 250);
+    return () => clearTimeout(timeout);
+  }, [searchInput, searchTerm]);
 
   async function createConversation() {
     if (!customerName.trim() || !subject.trim() || !message.trim()) return;
@@ -82,6 +106,21 @@ export default function InboxScreen() {
           </Pressable>
         </View>
         <Text style={styles.subtitle}>Review support conversations and approve replies.</Text>
+        <View style={styles.searchField}>
+          <TextInput
+            accessibilityLabel="Search conversations"
+            value={searchInput}
+            onChangeText={setSearchInput}
+            placeholder="Search customers, subjects, or messages"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            returnKeyType="search"
+            style={styles.searchInput}
+          />
+          {searchInput.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearchInput("")} hitSlop={8}>
+            <Text style={styles.clearSearch}>Clear</Text>
+          </Pressable>}
+        </View>
         <View style={styles.filters} accessibilityRole="tablist" accessibilityLabel="Conversation status">
           {(["open", "closed"] as const).map((value) => (
             <Pressable
@@ -106,7 +145,9 @@ export default function InboxScreen() {
           <Text style={styles.total}>{total} conversations</Text>
         </View>
         {error ? <InlineError>{error}</InlineError> : null}
-        {loading ? <Text style={styles.muted}>Loading conversations…</Text> : items.length === 0 ? (
+        {loading ? <Text style={styles.muted}>Loading conversations...</Text> : !error && searchTerm && items.length === 0 ? (
+          <Card><EmptyState title="No matching conversations" body={`No ${status} conversations match "${searchTerm}". Try another search.`} /></Card>
+        ) : items.length === 0 ? (
           <Card><EmptyState title={status === "open" ? "Your inbox is clear" : "No closed conversations"} body={status === "open" ? "New customer messages and demo conversations appear here." : "Closed conversations stay available here for reference."} /></Card>
         ) : items.map((item) => (
           <Pressable key={item.id} onPress={() => router.push({ pathname: "/conversation/[id]", params: { id: item.id } })}>
@@ -147,6 +188,9 @@ const styles = StyleSheet.create({
   eyebrow: { color: colors.primary, fontWeight: "800", fontSize: 10, letterSpacing: 1.1 },
   title: { color: colors.ink, fontWeight: "800", fontSize: 27, marginTop: 3 },
   subtitle: { color: colors.muted, marginBottom: 3 },
+  searchField: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 11, backgroundColor: colors.surface, paddingHorizontal: 12 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 8, color: colors.ink, fontSize: 14 },
+  clearSearch: { color: colors.primary, fontSize: 12, fontWeight: "700" },
   muted: { color: colors.muted, paddingVertical: 12 },
   filters: { flexDirection: "row", alignItems: "center", gap: 8 },
   filter: { borderWidth: 1, borderColor: colors.line, borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.surface },
