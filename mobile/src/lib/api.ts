@@ -96,6 +96,7 @@ export type Profile = {
   workspace: Workspace;
   plan: string;
   usage: Usage;
+  platform_admin: boolean;
 };
 
 export type FAQ = {

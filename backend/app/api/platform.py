@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import get_db
 from app.models.usage_billing import UsageRateCard
 from app.models.user import User
@@ -15,6 +16,7 @@ from app.services.platform_settings import (
     platform_auto_ack_defaults,
     save_platform_auto_ack_defaults,
 )
+from app.services.shopify_oauth import SHOPIFY_REQUIRED_SCOPE, shopify_ready
 from app.services.usage_billing import (
     create_rate_card,
     platform_workspace_rows,
@@ -45,6 +47,37 @@ def update_auto_ack_settings(
         auto_ack_delay_seconds=payload.auto_ack_delay_seconds,
         auto_ack_message=payload.auto_ack_message,
     )
+
+
+@router.get("/integrations")
+def platform_integrations(
+    context: User = Depends(require_platform_admin),
+) -> dict[str, object]:
+    del context
+    requirements = [
+        {"name": "Shopify app enabled", "configured": settings.shopify_enabled},
+        {"name": "Shopify client ID", "configured": bool(settings.shopify_client_id)},
+        {"name": "Shopify client secret", "configured": bool(settings.shopify_client_secret)},
+        {"name": "Shopify app URL", "configured": bool(settings.shopify_app_url)},
+        {"name": "Shopify install URL", "configured": bool(settings.shopify_app_install_url)},
+        {"name": "Shopify callback URL", "configured": bool(settings.shopify_callback_url)},
+        {
+            "name": "Shopify token encryption key",
+            "configured": bool(settings.shopify_token_encryption_key),
+        },
+    ]
+    return {
+        "shopify": {
+            "ready": shopify_ready(),
+            "api_version": settings.shopify_api_version,
+            "required_scope": SHOPIFY_REQUIRED_SCOPE,
+            "requirements": requirements,
+            "protected_data_note": (
+                "Request protected customer data access in Shopify’s Dev Dashboard. "
+                "Phone or email verification also requires the corresponding protected field."
+            ),
+        }
+    }
 
 
 @router.get("/session")

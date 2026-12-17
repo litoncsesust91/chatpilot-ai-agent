@@ -284,6 +284,12 @@ footer { padding: 23px 0; color: #87909d; font-size: 12px; text-align: center; }
 .platform-defaults-form .checkbox-label input { margin: 0; }
 .platform-defaults-form small { color: #7c899a; font-size: 10px; line-height: 1.5; }
 .platform-defaults-form .primary-button { justify-self: start; margin: 0; }
+.platform-requirement-list { display: grid; gap: 0; margin-top: 13px; border: 1px solid #edf0f5; border-radius: 9px; }
+.platform-requirement-list > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-bottom: 1px solid #edf0f5; color: #5f6f85; font-size: 11px; }
+.platform-requirement-list > div:last-child { border-bottom: 0; }
+.platform-requirement-list strong { font-size: 10px; }
+.platform-ready { color: #23764d; }
+.platform-missing { color: #a3453d; }
 .control-filters label, .period-picker { display: grid; gap: 5px; color: #536074; font-size: 10px; font-weight: 600; }
 .control-filters input, .control-filters select, .period-picker input, .rate-card-form input, .rate-card-form select { width: 100%; min-width: 90px; padding: 8px; border: 1px solid #dde3ec; border-radius: 7px; color: #303d51; background: #fff; font: inherit; font-size: 11px; }
 .usage-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: #7e8998; font-size: 10px; }

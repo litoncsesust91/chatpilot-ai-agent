@@ -21,11 +21,17 @@ type BillingPreview = {
   meters: { meter: string; used_units: number; included_units: number; billable_units: number; unit_price_micros: number; charge_micros: number }[];
   message_groups: { channel: string; purpose: string; provider: string; outcome: string; quantity: number; provider_cost_micros: number }[];
 };
+type SettingsSection = "workspace" | "security" | "channels" | "billing" | "usage";
+const settingsSections: { id: SettingsSection; title: string }[] = [
+  { id: "workspace", title: "Workspace" }, { id: "security", title: "Change password" },
+  { id: "channels", title: "Channels" }, { id: "billing", title: "Billing" }, { id: "usage", title: "Usage and value" },
+];
 const tones = ["professional", "friendly", "concise"];
 
 export default function SettingsScreen() {
   const { request, signOut, refreshProfile } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [activeSection, setActiveSection] = useState<SettingsSection>("workspace");
   const [workspaceName, setWorkspaceName] = useState("");
   const [tone, setTone] = useState("friendly");
   const [verificationMethod, setVerificationMethod] = useState<"phone" | "email">("phone");
@@ -243,7 +249,11 @@ export default function SettingsScreen() {
         <View><Text style={styles.eyebrow}>ACCOUNT</Text><Text style={styles.title}>Settings</Text></View>
         {error ? <InlineError>{error}</InlineError> : null}
         {notice ? <Text accessibilityRole="status" style={styles.notice}>{notice}</Text> : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectionMenu}>
+          {settingsSections.map((section) => <Pressable key={section.id} accessibilityRole="tab" accessibilityState={{ selected: activeSection === section.id }} onPress={() => { if (section.id !== "security") { setCurrentPassword(""); setNewPassword(""); setConfirmPassword(""); } setActiveSection(section.id); }} style={[styles.sectionMenuItem, activeSection === section.id && styles.sectionMenuSelected]}><Text style={[styles.sectionMenuText, activeSection === section.id && styles.sectionMenuTextSelected]}>{section.title}</Text></Pressable>)}
+        </ScrollView>
         {profile && <>
+          {activeSection === "workspace" && <>
           <Card>
             <Text style={styles.label}>Workspace</Text>
             <TextInput value={workspaceName} onChangeText={setWorkspaceName} editable={owner && !busy} maxLength={120} style={styles.input} accessibilityLabel="Workspace name" />
@@ -257,7 +267,7 @@ export default function SettingsScreen() {
             <Text style={styles.secondary}>Send a preset message if no reply has been sent after the selected wait time.</Text>
             {owner ? <>
               <Pressable accessibilityRole="switch" accessibilityState={{ checked: autoAckUseDefaults }} disabled={busy} onPress={() => setAutoAckUseDefaults((value) => !value)} style={styles.toggleRow}>
-                <View style={styles.toggleCopy}><Text style={styles.toggleTitle}>Use platform admin defaults</Text><Text style={styles.secondary}>Inherit the service-wide wait time, message, and enabled state.</Text></View>
+                <View style={styles.toggleCopy}><Text style={styles.toggleTitle}>Use application owner settings</Text><Text style={styles.secondary}>Inherit the default wait time, message, and enabled state configured in the central control room.</Text></View>
                 <Text style={[styles.toggleValue, autoAckUseDefaults && styles.toggleValueOn]}>{autoAckUseDefaults ? "On" : "Off"}</Text>
               </Pressable>
               <Pressable accessibilityRole="switch" accessibilityState={{ checked: autoAckEnabled }} disabled={busy || autoAckUseDefaults} onPress={() => setAutoAckEnabled((value) => !value)} style={[styles.toggleRow, autoAckUseDefaults && styles.locked]}>
@@ -281,6 +291,19 @@ export default function SettingsScreen() {
             {!owner && <Text style={styles.secondary}>Only a workspace owner can change this setting.</Text>}
             {owner && <Text style={styles.secondary}>The choice takes effect when you save workspace settings.</Text>}
           </Card>
+          </>}
+          {activeSection === "security" && <Card>
+            <Text style={styles.label}>Change password</Text>
+            <Text style={styles.secondary}>You can change your password here without email setup. Enter your current password to confirm it’s your account.</Text>
+            <Text style={styles.fieldLabel}>Current password</Text>
+            <TextInput value={currentPassword} onChangeText={setCurrentPassword} editable={!busy} secureTextEntry autoComplete="current-password" maxLength={128} style={styles.input} accessibilityLabel="Current password" />
+            <Text style={styles.fieldLabel}>New password (12 characters minimum)</Text>
+            <TextInput value={newPassword} onChangeText={setNewPassword} editable={!busy} secureTextEntry autoComplete="new-password" maxLength={128} style={styles.input} accessibilityLabel="New password" />
+            <Text style={styles.fieldLabel}>Confirm new password</Text>
+            <TextInput value={confirmPassword} onChangeText={setConfirmPassword} editable={!busy} secureTextEntry autoComplete="new-password" maxLength={128} style={styles.input} accessibilityLabel="Confirm new password" />
+            <PrimaryButton label="Change password" busy={busy} disabled={newPassword.length < 12 || !currentPassword || !confirmPassword} onPress={() => void changePassword()} />
+          </Card>}
+          {activeSection === "channels" && <>
           <Card>
             <Text style={styles.label}>Change password</Text>
             <Text style={styles.secondary}>You can change your password here without email setup. Enter your current password to confirm it’s your account.</Text>
@@ -315,13 +338,14 @@ export default function SettingsScreen() {
             </>}
             <Text style={styles.secondary}>Permission requested: {shopify.required_scope}. Shopify protected-customer-data access is also required before order contact verification can be used.</Text>
           </Card>
-          <Card>
+          </>}
+          {activeSection === "billing" && <Card>
             <Text style={styles.label}>Plan and billing</Text>
             <Text style={styles.value}>{(billing?.plan ?? profile.plan).toUpperCase()} · {billing?.status ?? "Loading"}</Text>
             {!!billing?.current_period_end && <Text style={styles.secondary}>Current period ends {new Date(billing.current_period_end).toLocaleDateString()}</Text>}
             {owner && billing?.payments_enabled && (billing.plan.toLowerCase() === "pro" ? <PrimaryButton label="Manage billing" busy={busy} onPress={() => void openBilling("/api/billing/portal")} /> : <PrimaryButton label="View plans" busy={busy} onPress={() => void openBilling("/api/billing/checkout")} />)}
-          </Card>
-          {owner && <Card>
+          </Card>}
+          {owner && activeSection === "usage" && <Card>
             <Text style={styles.label}>Usage and billing preview</Text>
             <Text style={styles.secondary}>This is the same monthly calculation shown to the application owner. It is a preview; it does not charge your workspace.</Text>
             <Text style={styles.fieldLabel}>Billing month (YYYY-MM)</Text>
@@ -340,12 +364,12 @@ export default function SettingsScreen() {
             <Text style={styles.value}>AI drafts: {usage?.drafts_used ?? 0} used · {usage?.drafts_reserved ?? 0} reserved · {usage?.draft_limit ?? 0} limit</Text>
             <Text style={styles.secondary}>Approved AI replies: {usage?.value_metrics.approved_ai_replies ?? 0} · Helpful: {usage?.value_metrics.helpful_drafts ?? 0} · Needs improvement: {usage?.value_metrics.unhelpful_drafts ?? 0}</Text>
           </Card>}
-          <Card>
+          {activeSection === "usage" && <Card>
             <Text style={styles.label}>Recent AI runs</Text>
             {usage?.recent_runs.length ? usage.recent_runs.slice(0, 5).map((run) => <View key={run.id} style={styles.run}><Text style={styles.runTitle}>{run.status} · {run.model}</Text><Text style={styles.secondary}>{new Date(run.created_at).toLocaleString()} · {run.cost_usd == null ? "Cost unavailable" : `$${run.cost_usd.toFixed(4)}`}</Text></View>) : <Text style={styles.secondary}>No AI runs recorded in this period.</Text>}
-          </Card>
+          </Card>}
         </>}
-        <Card><Text style={styles.label}>Mobile app</Text><Text style={styles.secondary}>Your data stays in your ChatPilot workspace. AI draft requests use the provider configured by the service owner.</Text></Card>
+        {activeSection === "workspace" && <Card><Text style={styles.label}>Mobile app</Text><Text style={styles.secondary}>Your data stays in your ChatPilot workspace. AI draft requests use the provider configured by the service owner.</Text></Card>}
         <Pressable style={styles.signOut} onPress={confirmSignOut}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         <Pressable onPress={() => router.push("/(tabs)/dashboard")}><Text style={styles.secondary}>Back to dashboard</Text></Pressable>
       </ScrollView>
@@ -358,6 +382,7 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontWeight: "800", fontSize: 27, marginTop: 3 }, label: { color: colors.muted, fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5 },
   value: { color: colors.ink, fontWeight: "800", fontSize: 15 }, secondary: { color: colors.muted, fontSize: 13, lineHeight: 19 }, input: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.line, borderRadius: 10, minHeight: 46, paddingHorizontal: 11, color: colors.ink },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 7 }, option: { borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 }, optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, locked: { opacity: 0.5 }, optionText: { color: colors.muted, fontSize: 12, textTransform: "capitalize" }, optionTextSelected: { color: colors.primary, fontWeight: "800" },
+  sectionMenu: { flexDirection: "row", gap: 6, paddingRight: 18 }, sectionMenuItem: { paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: "#fff" }, sectionMenuSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft }, sectionMenuText: { color: colors.muted, fontSize: 10, fontWeight: "700" }, sectionMenuTextSelected: { color: colors.primary },
   toggleRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 10 }, toggleCopy: { flex: 1, gap: 3 }, toggleTitle: { color: colors.ink, fontWeight: "700", fontSize: 13 }, toggleValue: { minWidth: 48, textAlign: "center", color: colors.muted, fontWeight: "800", borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 6 }, toggleValueOn: { color: colors.primary, borderColor: colors.primary, backgroundColor: colors.primarySoft }, fieldLabel: { color: colors.muted, fontSize: 12, fontWeight: "700" }, messageInput: { minHeight: 86, paddingTop: 10 },
   notice: { color: colors.success, backgroundColor: "#e8f8f2", padding: 11, borderRadius: 9, overflow: "hidden" }, run: { gap: 3, borderTopWidth: 1, borderColor: colors.line, paddingTop: 8 }, runTitle: { color: colors.ink, fontWeight: "700", textTransform: "capitalize" },
   signOut: { minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 12 }, signOutText: { color: colors.danger, fontWeight: "800" },

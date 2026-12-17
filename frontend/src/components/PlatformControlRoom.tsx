@@ -3,6 +3,13 @@ import { ApiError, api } from "../lib/api";
 
 type Meter = "ai_draft" | "sms" | "email";
 type Plan = "free" | "pro";
+type ShopifyIntegration = {
+  ready: boolean;
+  api_version: string;
+  required_scope: string;
+  requirements: { name: string; configured: boolean }[];
+  protected_data_note: string;
+};
 type Outcome = "accepted" | "delivered" | "failed" | "undelivered" | "unknown" | "completed";
 type MeterLine = {
   meter: Meter;
@@ -105,7 +112,7 @@ function money(micros: number | null, currency: string | null): string {
 }
 
 export default function PlatformControlRoom() {
-  const [activeView, setActiveView] = useState<"overview" | "workspaces" | "billing" | "defaults">("overview");
+  const [activeView, setActiveView] = useState<"overview" | "workspaces" | "billing" | "defaults" | "integrations">("overview");
   const [period, setPeriod] = useState(currentPeriod);
   const [search, setSearch] = useState("");
   const [channel, setChannel] = useState("");
@@ -123,6 +130,7 @@ export default function PlatformControlRoom() {
   const [defaultAckEnabled, setDefaultAckEnabled] = useState(true);
   const [defaultAckDelay, setDefaultAckDelay] = useState(60);
   const [defaultAckMessage, setDefaultAckMessage] = useState("");
+  const [shopifyIntegration, setShopifyIntegration] = useState<ShopifyIntegration | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -165,13 +173,15 @@ export default function PlatformControlRoom() {
       api<ControlRoom>(`/api/platform/control-room?${query}`),
       api<{ rate_cards: RateCard[] }>("/api/platform/billing/rate-cards"),
       api<{ auto_ack_enabled: boolean; auto_ack_delay_seconds: number; auto_ack_message: string }>("/api/platform/settings/automatic-acknowledgment"),
-    ]).then(([overview, cardResponse, ackSettings]) => {
+      api<{ shopify: ShopifyIntegration }>("/api/platform/integrations"),
+    ]).then(([overview, cardResponse, ackSettings, integrations]) => {
       if (!active) return;
       setData(overview);
       setRateCards(cardResponse.rate_cards);
       setDefaultAckEnabled(ackSettings.auto_ack_enabled);
       setDefaultAckDelay(ackSettings.auto_ack_delay_seconds);
       setDefaultAckMessage(ackSettings.auto_ack_message);
+      setShopifyIntegration(integrations.shopify);
     }).catch((reason: unknown) => {
       if (active) setError(explain(reason));
     });
@@ -267,6 +277,7 @@ export default function PlatformControlRoom() {
         <button type="button" className={activeView === "workspaces" ? "selected" : ""} aria-current={activeView === "workspaces" ? "page" : undefined} onClick={() => setActiveView("workspaces")}>Workspaces</button>
         <button type="button" className={activeView === "billing" ? "selected" : ""} aria-current={activeView === "billing" ? "page" : undefined} onClick={() => setActiveView("billing")}>Billing setup</button>
         <button type="button" className={activeView === "defaults" ? "selected" : ""} aria-current={activeView === "defaults" ? "page" : undefined} onClick={() => setActiveView("defaults")}>Workspace defaults</button>
+        <button type="button" className={activeView === "integrations" ? "selected" : ""} aria-current={activeView === "integrations" ? "page" : undefined} onClick={() => setActiveView("integrations")}>Integrations</button>
       </nav>
 
       {activeView === "overview" && data && <>
@@ -341,6 +352,15 @@ export default function PlatformControlRoom() {
           <small>Changes apply to new acknowledgments. Already scheduled messages keep their original send time and message. Workspace-specific overrides remain unchanged.</small>
           <button className="primary-button" disabled={defaultsBusy}>{defaultsBusy ? "Saving…" : "Save workspace defaults"}</button>
         </form>
+      </section>}
+
+      {activeView === "integrations" && <section className="panel platform-defaults-panel">
+        <div className="billing-heading"><div><h2>Shopify app readiness</h2><p>Application-owner setup used by workspace Shopify connections.</p></div><span className={`plan-badge ${shopifyIntegration?.ready ? "pro" : ""}`}>{shopifyIntegration?.ready ? "Ready" : "Setup required"}</span></div>
+        <p className="billing-disabled">Shopify app credentials and encryption keys remain in Render environment settings. This page reports whether each required value is present and never displays secret values.</p>
+        <div className="platform-requirement-list">{shopifyIntegration?.requirements.map((item) => <div key={item.name}><span>{item.name}</span><strong className={item.configured ? "platform-ready" : "platform-missing"}>{item.configured ? "Set" : "Missing"}</strong></div>)}</div>
+        <p className="billing-disabled">Required permission: <code>{shopifyIntegration?.required_scope ?? "read_orders"}</code>. API version: <code>{shopifyIntegration?.api_version ?? "—"}</code>.</p>
+        <p className="billing-disabled">{shopifyIntegration?.protected_data_note}</p>
+        <p className="billing-disabled">After platform setup is ready, a workspace owner connects their store and approves ChatPilot through Shopify.</p>
       </section>}
     </div>
   );

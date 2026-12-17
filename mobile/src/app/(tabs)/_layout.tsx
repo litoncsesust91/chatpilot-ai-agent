@@ -1,4 +1,4 @@
-import { Redirect, Tabs, router, usePathname } from "expo-router";
+import { Redirect, Tabs, router, usePathname, type Href } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -55,9 +55,9 @@ export default function TabLayout() {
             </View>
             <View style={styles.divider} />
             <View style={styles.navigationList}>
-              {navigationItems.map((item) => {
+              {[...navigationItems, ...(profile?.platform_admin ? [{ label: "Control room", icon: "▦", route: "/platform" as const }] : [])].map((item) => {
                 const active = pathname.endsWith(item.route.split("/").pop() ?? "");
-                return <Pressable key={item.route} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setDrawerOpen(false); router.replace(item.route); }} style={[styles.navigationItem, active && styles.navigationItemActive]}>
+                return <Pressable key={item.route} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => { setDrawerOpen(false); router.replace(item.route as Href); }} style={[styles.navigationItem, active && styles.navigationItemActive]}>
                   <Text style={[styles.navigationIcon, active && styles.navigationTextActive]}>{item.icon}</Text>
                   <Text style={[styles.navigationText, active && styles.navigationTextActive]}>{item.label}</Text>
                 </Pressable>;

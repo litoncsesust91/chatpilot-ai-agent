@@ -71,6 +71,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setToken(payload.access_token);
     setUser(payload.user);
     setProfile(null);
+    const nextProfile = await api<Profile>("/api/auth/me", payload.access_token).catch(() => null);
+    if (nextProfile) setProfile(nextProfile);
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {

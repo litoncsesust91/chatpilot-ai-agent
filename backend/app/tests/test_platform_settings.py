@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.config import settings
@@ -80,6 +81,7 @@ def test_only_application_owner_can_read_or_update_platform_defaults(
 
     read = client.get("/api/platform/settings/automatic-acknowledgment")
     assert read.status_code == 403
+    assert client.get("/api/platform/integrations").status_code == 403
     update = client.put(
         "/api/platform/settings/automatic-acknowledgment",
         headers=csrf,
@@ -141,3 +143,48 @@ def test_invalid_platform_acknowledgment_settings_are_rejected(
         },
     )
     assert response.status_code == 422
+
+
+def test_platform_integrations_report_readiness_without_exposing_secrets(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "platform_admin_emails", "owner@example.com")
+    monkeypatch.setattr(settings, "shopify_enabled", True)
+    monkeypatch.setattr(settings, "shopify_client_id", "public-client-id")
+    monkeypatch.setattr(settings, "shopify_client_secret", SecretStr("private-shopify-secret"))
+    monkeypatch.setattr(settings, "shopify_app_url", "https://example.test")
+    monkeypatch.setattr(settings, "shopify_app_install_url", "https://example.test/install")
+    monkeypatch.setattr(settings, "shopify_callback_url", "https://example.test/callback")
+    monkeypatch.setattr(
+        settings, "shopify_token_encryption_key", SecretStr("private-encryption-key")
+    )
+    _signup(client, "owner@example.com")
+
+    response = client.get("/api/platform/integrations")
+    assert response.status_code == 200
+    assert response.json()["shopify"]["ready"] is True
+    assert all(item["configured"] for item in response.json()["shopify"]["requirements"])
+    assert "private-shopify-secret" not in response.text
+    assert "private-encryption-key" not in response.text
+
+
+def test_mobile_application_owner_session_can_access_platform_apis(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "platform_admin_emails", "mobile-owner@example.com")
+    signup = client.post(
+        "/api/mobile/auth/signup",
+        json={
+            "email": "mobile-owner@example.com",
+            "password": "correct horse battery staple",
+            "name": "Mobile Owner",
+        },
+    )
+    assert signup.status_code == 201
+    headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+
+    session = client.get("/api/platform/session", headers=headers)
+    assert session.status_code == 200
+    assert session.json()["platform_admin"] is True
+    assert client.get("/api/platform/integrations", headers=headers).status_code == 200
+
