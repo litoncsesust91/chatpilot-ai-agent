@@ -58,6 +58,8 @@ def create_app() -> FastAPI:
         exempt_path = request.url.path in {
             "/api/auth/login",
             "/api/auth/signup",
+            "/api/auth/password-reset/request",
+            "/api/auth/password-reset/complete",
             "/api/webhooks/stripe",
             "/api/webhooks/resend",
         }

@@ -62,6 +62,9 @@ def test_owner_can_override_and_restore_platform_acknowledgment_defaults(
     defaults = client.get("/api/workspace").json()
     assert defaults["auto_ack_use_defaults"] is True
     assert defaults["auto_ack_delay_seconds"] == settings.auto_ack_default_delay_seconds
+    profile_preferences = client.get("/api/auth/me").json()["workspace"]
+    assert profile_preferences["auto_ack_use_defaults"] is True
+    assert profile_preferences["auto_ack_delay_seconds"] == defaults["auto_ack_delay_seconds"]
 
     saved = client.patch(
         "/api/workspace",

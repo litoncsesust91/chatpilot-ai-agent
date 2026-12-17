@@ -7,6 +7,7 @@ from app.config import settings
 from app.db import get_db
 from app.models.auto_acknowledgment import AutoAcknowledgment
 from app.schemas.workspace import WorkspaceUpdate
+from app.services.workspace_preferences import auto_ack_preferences
 
 router = APIRouter(prefix="/api/workspace", tags=["workspace"])
 
@@ -18,32 +19,13 @@ def read_workspace(context: CurrentWorkspace = Depends(get_current_context)) -> 
 
 def _workspace_payload(context: CurrentWorkspace) -> dict[str, object]:
     workspace = context.workspace
-    use_defaults = all(
-        value is None
-        for value in (
-            workspace.auto_ack_enabled,
-            workspace.auto_ack_delay_seconds,
-            workspace.auto_ack_message,
-        )
-    )
     return {
         "id": context.workspace.id,
         "name": context.workspace.name,
         "role": context.membership.role,
         "plan": context.plan,
         "tone_preset": _effective_tone(context.workspace.tone_preset, context.plan),
-        "auto_ack_use_defaults": use_defaults,
-        "auto_ack_enabled": (
-            workspace.auto_ack_enabled
-            if workspace.auto_ack_enabled is not None
-            else settings.auto_ack_default_enabled
-        ),
-        "auto_ack_delay_seconds": (
-            workspace.auto_ack_delay_seconds
-            if workspace.auto_ack_delay_seconds is not None
-            else settings.auto_ack_default_delay_seconds
-        ),
-        "auto_ack_message": workspace.auto_ack_message or settings.auto_ack_default_message,
+        **auto_ack_preferences(workspace),
     }
 
 

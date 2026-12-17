@@ -22,9 +22,13 @@ h2 { margin: 13px 0 7px; color: #1d2d46; font-size: 16px; font-weight: 700; }
 .auth-card h2 { margin-top: 23px; font-size: 20px; }
 .auth-hint, .auth-footnote { color: #768194; font-size: 13px; line-height: 1.55; }
 .auth-card form { display: grid; gap: 14px; margin-top: 22px; }
+.auth-email-field { display: grid; justify-items: start; }
 .auth-card label { display: grid; gap: 7px; color: #344156; font-size: 13px; font-weight: 600; }
 .auth-card input { width: 100%; padding: 11px 12px; border: 1px solid #d8dfe9; border-radius: 9px; color: #202b3a; background: #fff; font: inherit; outline: none; }
 .auth-card input:focus { border-color: #5590f4; box-shadow: 0 0 0 3px #4285f426; }
+.auth-inline-link, .auth-back { padding: 5px 0 0; border: 0; color: #2468df; background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.auth-back { padding: 0; }
+.auth-notice { padding: 11px 12px; border-radius: 9px; color: #245e43; background: #eff9f2; font-size: 13px; line-height: 1.5; }
 .primary-button { margin-top: 4px; padding: 12px; border: 0; border-radius: 9px; color: white; background: #2468df; cursor: pointer; font: inherit; font-weight: 700; }
 .primary-button:disabled { opacity: .6; cursor: wait; }
 .form-error { color: #a63838; font-size: 13px; }

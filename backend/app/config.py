@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     resend_webhook_secret: SecretStr | None = None
     resend_from_address: str | None = None
     email_inbound_domain: str | None = None
+    password_reset_enabled: bool = False
+    password_reset_token_ttl_minutes: int = Field(default=30, ge=5, le=1440)
     meta_app_id: str | None = None
     meta_app_secret: SecretStr | None = None
     meta_token_encryption_key: SecretStr | None = None

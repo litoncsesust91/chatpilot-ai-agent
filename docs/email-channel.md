@@ -8,6 +8,10 @@ Email is the first implementation assumption because the product plan names supp
 2. Verify a sending domain and choose a sender address on that domain.
 3. Create a Resend webhook at `https://<chatpilot-host>/api/webhooks/resend` for the `email.received` event. Put its signing secret in `RESEND_WEBHOOK_SECRET`.
 4. Set `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, and `EMAIL_INBOUND_DOMAIN` in the server environment. Never expose these values in frontend variables or logs.
+
+## Password recovery
+
+Password recovery is disabled by default. A deployment administrator can enable it in the server environment with `PASSWORD_RESET_ENABLED=true` and configure link expiry with `PASSWORD_RESET_TOKEN_TTL_MINUTES` (5 to 1,440 minutes; default 30). Set `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, and `APP_BASE_URL` to a verified Resend sender and the public app URL. Recovery is available only when both the setting and email credentials are ready. Reset links are single-use, and completing a reset revokes all active sessions. Set `PASSWORD_RESET_ENABLED=false` to disable user initiated recovery; users then need administrator assistance.
 5. Restart the app, sign in as the workspace owner, and choose **Create forwarding address** in Settings. Configure the merchant's existing support mailbox to forward messages to that address.
 6. Send a consented test email. The Settings page shows when the first message arrives. In the Inbox, create a grounded draft, edit it, and approve delivery. Replies use the workspace forwarding address as `Reply-To` so customer responses route back into the same workspace.
 

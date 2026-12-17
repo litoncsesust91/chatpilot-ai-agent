@@ -8,6 +8,7 @@ from app.models.conversation import Conversation, Message
 from app.models.email_channel import EmailChannel
 from app.models.faq import FAQ
 from app.models.membership import Membership
+from app.models.password_reset import PasswordResetToken
 from app.models.subscription import Subscription
 from app.models.usage import UsageCounter, UsageReservation
 from app.models.user import User, UserSession
@@ -25,6 +26,7 @@ __all__ = [
     "EmailChannel",
     "FAQ",
     "Membership",
+    "PasswordResetToken",
     "Message",
     "Subscription",
     "UsageCounter",

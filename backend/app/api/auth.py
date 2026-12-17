@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -11,13 +11,48 @@ from app.api.dependencies import (
     require_csrf,
 )
 from app.db import get_db
-from app.schemas.auth import LoginRequest, SignupRequest
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordResetCompleteRequest,
+    PasswordResetRequest,
+    SignupRequest,
+)
 from app.services.auth import login, login_mobile, signup, signup_mobile
+from app.services.password_reset import (
+    complete_password_reset,
+    password_reset_config,
+    request_password_reset,
+)
 from app.services.sessions import get_session_user
 from app.services.usage import usage_summary
+from app.services.workspace_preferences import auto_ack_preferences
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 mobile_router = APIRouter(prefix="/api/mobile/auth", tags=["mobile-auth"])
+
+
+@router.get("/password-reset/config")
+def password_reset_config_route() -> dict[str, int | bool]:
+    return password_reset_config()
+
+
+@router.post("/password-reset/request")
+def request_password_reset_route(
+    payload: PasswordResetRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    client_ip = request.client.host if request.client else "unknown"
+    return request_password_reset(db, str(payload.email), client_ip, background_tasks)
+
+
+@router.post("/password-reset/complete")
+def complete_password_reset_route(
+    payload: PasswordResetCompleteRequest, request: Request, db: Session = Depends(get_db)
+) -> dict[str, str]:
+    client_ip = request.client.host if request.client else "unknown"
+    return complete_password_reset(db, payload.token, payload.new_password, client_ip)
 
 
 @router.post("/signup", status_code=201)
@@ -67,6 +102,7 @@ def me(
             "tone_preset": context.workspace.tone_preset
             if context.plan == "pro"
             else "professional",
+            **auto_ack_preferences(context.workspace),
         },
         "plan": context.plan,
         "usage": usage_summary(db, context.workspace.id, context.plan),

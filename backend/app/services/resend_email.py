@@ -3,6 +3,7 @@ import random
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from html import escape
 from typing import Any
 
 import httpx
@@ -45,6 +46,16 @@ def resend_ready() -> bool:
     return True
 
 
+def password_reset_email_ready() -> bool:
+    if not settings.resend_api_key or not settings.resend_api_key.get_secret_value().strip():
+        return False
+    try:
+        validate_email(settings.resend_from_address or "", check_deliverability=False)
+    except EmailNotValidError:
+        return False
+    return True
+
+
 class ResendEmailProvider:
     """Small HTTP adapter for Resend's received and sent email APIs."""
 
@@ -52,6 +63,29 @@ class ResendEmailProvider:
         if not _is_safe_email_id(email_id):
             raise EmailProviderError("invalid_email_id", retryable=False)
         return self._request("GET", f"/emails/receiving/{email_id}")
+
+    def send_password_reset(self, to_address: str, reset_url: str, idempotency_key: str) -> None:
+        escaped_url = escape(reset_url, quote=True)
+        self._request(
+            "POST",
+            "/emails",
+            {
+                "from": settings.resend_from_address,
+                "to": [to_address],
+                "subject": "Reset your ChatPilot password",
+                "text": (
+                    "We received a request to reset your ChatPilot password. "
+                    f"Use this one-time link to choose a new password: {reset_url}\n\n"
+                    "If you did not request this, you can ignore this email."
+                ),
+                "html": (
+                    '<p>We received a request to reset your ChatPilot password.</p>'
+                    f'<p><a href="{escaped_url}">Choose a new password</a></p>'
+                    "<p>If you did not request this, you can ignore this email.</p>"
+                ),
+            },
+            idempotency_key=idempotency_key,
+        )
 
     def send_reply(
         self,

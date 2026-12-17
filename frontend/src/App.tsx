@@ -5,9 +5,16 @@ import { api } from "./lib/api";
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const resetToken = window.location.pathname.endsWith("/reset-password")
+    ? new URLSearchParams(window.location.search).get("token") ?? ""
+    : "";
   useEffect(() => {
+    if (resetToken) {
+      setAuthenticated(false);
+      return;
+    }
     api("/api/auth/me").then(() => setAuthenticated(true)).catch(() => setAuthenticated(false));
-  }, []);
+  }, [resetToken]);
   return (
     <main className="welcome-shell">
       <header className="brand"><span className="brand-mark">C</span><span>ChatPilot</span></header>
@@ -21,7 +28,7 @@ export default function App() {
           <article><span>02</span><h2>Review every draft</h2><p>See the source for each answer and edit before sending.</p></article>
           <article><span>03</span><h2>Escalate uncertainty</h2><p>When the answer is not covered, ChatPilot asks a person.</p></article>
         </div>
-        <AuthForm onAuthenticated={() => setAuthenticated(true)} />
+        <AuthForm onAuthenticated={() => setAuthenticated(true)} initialResetToken={resetToken} />
       </section>}
       <footer>Private by design · Human-approved replies · Workspace-scoped data · <a href="/privacy">Privacy policy</a> · <a href="/data-deletion">Delete data</a></footer>
     </main>
