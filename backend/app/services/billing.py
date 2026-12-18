@@ -23,6 +23,14 @@ def create_stripe_client() -> stripe.StripeClient:
 
 
 def ensure_payments_enabled() -> None:
+    if settings.shopify_public_app:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "shopify_app_pricing_required",
+                "message": "Stripe billing is unavailable for the Shopify App Store version.",
+            },
+        )
     if not settings.payments_enabled:
         raise HTTPException(
             status_code=503,

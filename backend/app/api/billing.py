@@ -22,12 +22,19 @@ def billing_status(context: CurrentWorkspace = Depends(get_current_context)) -> 
         else None
     )
     return BillingStatus(
-        plan=context.plan,
-        status=context.workspace.subscription.status
-        if context.workspace.subscription
-        else "active",
-        current_period_end=period_end.isoformat() if period_end else None,
-        payments_enabled=settings.payments_enabled,
+        plan="free" if settings.shopify_public_app else context.plan,
+        status=(
+            "active"
+            if settings.shopify_public_app
+            else context.workspace.subscription.status
+            if context.workspace.subscription
+            else "active"
+        ),
+        current_period_end=(
+            None if settings.shopify_public_app else period_end.isoformat() if period_end else None
+        ),
+        payments_enabled=settings.payments_enabled and not settings.shopify_public_app,
+        shopify_public_app=settings.shopify_public_app,
     )
 
 

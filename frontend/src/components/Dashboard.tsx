@@ -18,7 +18,7 @@ type Props = { onLogout: () => void };
 export default function Dashboard({ onLogout }: Props) {
   const [data, setData] = useState<MeResponse | null>(null);
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"inbox" | "knowledge" | "settings" | "platform">(() => window.location.pathname === "/adminpanel" ? "platform" : new URLSearchParams(window.location.search).has("billing") ? "settings" : "inbox");
+  const [activeTab, setActiveTab] = useState<"inbox" | "knowledge" | "settings" | "platform">(() => window.location.pathname === "/adminpanel" ? "platform" : (new URLSearchParams(window.location.search).has("billing") || new URLSearchParams(window.location.search).has("shopify_connection")) ? "settings" : "inbox");
   useEffect(() => {
     api<MeResponse>("/api/auth/me").then((response) => { setData(response); }).catch((reason: unknown) => {
       setError(reason instanceof ApiError ? reason.message : "Could not load your workspace.");

@@ -52,6 +52,7 @@ class OrderCandidate:
     order_name: str
     email: str | None
     phone: str | None
+    customer_id: str | None
 
 
 def find_order_candidate(
@@ -65,7 +66,7 @@ def find_order_candidate(
     query = """
       query FindOrderCandidate($search: String!) {
         orders(first: 2, query: $search) {
-          edges { node { id name email phone } }
+          edges { node { id name email phone customer { id } } }
         }
       }
     """
@@ -90,7 +91,11 @@ def find_order_candidate(
         return None
     email = order.get("email") if isinstance(order.get("email"), str) else None
     phone = order.get("phone") if isinstance(order.get("phone"), str) else None
-    return OrderCandidate(order_id, order_name, email, phone)
+    customer = order.get("customer")
+    customer_id = customer.get("id") if isinstance(customer, dict) else None
+    if not isinstance(customer_id, str) or not customer_id.startswith("gid://shopify/Customer/"):
+        customer_id = None
+    return OrderCandidate(order_id, order_name, email, phone, customer_id)
 
 
 def read_order_status(

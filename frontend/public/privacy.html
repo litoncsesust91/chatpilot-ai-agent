@@ -29,45 +29,56 @@
     <main>
       <a class="brand" href="/"><span class="mark">C</span><span>ChatPilot AI Agent</span></a>
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: December 16, 2026</p>
+      <p class="updated">Last updated: December 18, 2026</p>
+      <p class="contact"><strong>Publication draft:</strong> This page is not ready to publish. Replace the operator, address, hosting/processing locations, retention periods, and privacy contact placeholders below with accurate information and have the policy reviewed for the jurisdictions where the service operates.</p>
+      <p>ChatPilot AI Agent is operated by [LEGAL BUSINESS NAME], located at [BUSINESS ADDRESS AND COUNTRY].</p>
       <p>This policy explains how ChatPilot AI Agent (“ChatPilot,” “we,” or “our”) handles information when a business uses ChatPilot to manage customer support conversations. A business that connects a messaging or email account remains responsible for its own customer data and for giving its customers any notices required by law.</p>
+
+      <p>The Shopify integration is used only after a workspace owner authorizes ChatPilot for their store. Shopify is the source of order data, and the connected business remains responsible for its own customer notices and lawful use of that information.</p>
 
       <h2>Information we handle</h2>
       <ul>
         <li><strong>Account and workspace information:</strong> name, email address, workspace name, account credentials (stored as password hashes), team membership, and settings.</li>
         <li><strong>Support content:</strong> FAQs and other support information a workspace adds; messages, conversation history, customer names or handles, email addresses, provider identifiers, timestamps, and attachment details received through connected channels.</li>
-        <li><strong>Connected account information:</strong> channel account names and identifiers, connection status, and authorization tokens. Meta access tokens are encrypted when stored by ChatPilot.</li>
-        <li><strong>Service and billing information:</strong> usage and delivery status, security and error records, and subscription status when paid billing is enabled. Payment details are handled by the configured payment provider.</li>
+        <li><strong>Connected account information:</strong> channel and Shopify store names and identifiers, connection status, and authorization tokens. Meta and Shopify access and refresh tokens are encrypted when stored by ChatPilot.</li>
+        <li><strong>Shopify order information:</strong> when a workspace owner connects a store, ChatPilot can retrieve order identifiers, order status, and the order email or phone needed for customer verification. Email and phone access depends on Shopify granting protected customer data approval. Contact details used for verification are not stored as a separate customer profile; verification challenges contain a short-lived, one-way code hash and order reference.</li>
+        <li><strong>Service and billing information:</strong> usage and delivery status, security and error records, and subscription status when billing is enabled. Shopify App Store charges are processed through Shopify. Any payment details are handled by the applicable billing provider.</li>
       </ul>
 
       <h2>How we use information</h2>
-      <p>We use this information to provide the unified inbox, connect and operate messaging accounts, deliver replies through the selected source channel, show delivery status, maintain security, provide support, and administer billing when enabled. We do not send an AI-generated reply without a person reviewing and sending it.</p>
+      <p>We use this information to provide the unified inbox, connect and operate messaging and Shopify accounts, retrieve order status when requested, verify a customer using contact information on their order when enabled, deliver replies through the selected source channel, show delivery status, maintain security, provide support, and administer billing when enabled. We do not send an AI-generated reply without a person reviewing and sending it.</p>
       <p>If AI drafting is enabled, relevant conversation context and support knowledge may be sent to the AI provider configured for that deployment to create an editable draft. AI drafting is optional and is disabled by default in the application configuration.</p>
 
       <h2>When information is shared</h2>
       <p>ChatPilot shares information with service providers only as needed to run the service:</p>
       <ul>
         <li>Meta receives account authorization and messages for Facebook Messenger, Instagram, or WhatsApp connections.</li>
+        <li>Shopify provides authorized store and order information to the workspace and processes App Store subscriptions and charges.</li>
         <li>The configured AI provider receives the context needed to draft a reply only when AI drafting is enabled.</li>
         <li>Resend processes email when a workspace connects the email channel.</li>
-        <li>Stripe processes subscriptions when paid billing is enabled.</li>
+        <li>Stripe may process subscriptions only for sales outside the Shopify App Store when enabled.</li>
         <li>Hosting and database providers store and process information for the operation of ChatPilot.</li>
       </ul>
       <p>We do not sell personal information. Providers process information under their own terms and privacy policies. We may also disclose information when required by law or when necessary to protect the service, users, or others.</p>
 
       <h2>Cookies and security</h2>
-      <p>ChatPilot uses essential session and security cookies to sign users in and protect requests. Passwords are hashed, and Meta access tokens are encrypted in storage. We use reasonable safeguards for other information, but no internet service can guarantee absolute security.</p>
+      <p>ChatPilot uses essential session and security cookies to sign users in and protect requests. Passwords are hashed, and Meta and Shopify access tokens are encrypted in storage. We use reasonable safeguards for other information, but no internet service can guarantee absolute security.</p>
+
+      <h2>Where information is processed</h2>
+      <p>ChatPilot is hosted and supported from [COUNTRIES/REGIONS WHERE DATA IS STORED OR ACCESSED]. Our infrastructure, email, AI, and messaging providers may process data in [PROVIDER PROCESSING COUNTRIES/REGIONS]. Replace these placeholders with the actual deployment regions and describe any international-transfer safeguards that apply.</p>
 
       <h2>Retention and account disconnection</h2>
-      <p>We keep information while it is needed to provide the service, maintain security, resolve disputes, or meet legal obligations. Disconnecting a messaging account removes its stored access token and stops its connection; conversation history may remain in the workspace. A workspace owner can request deletion of account or workspace information using the contact method below. We may retain limited information where the law requires it or where it is needed to protect the service.</p>
+      <p>Retention schedule to complete before publication: account data [PERIOD]; workspace and conversation content [PERIOD]; Shopify verification and privacy-request data [PERIOD]; security logs [PERIOD]; backups [PERIOD AND DELETION CYCLE].</p>
+      <p>We keep information while it is needed to provide the service, maintain security, resolve disputes, or meet legal obligations. Disconnecting a messaging or Shopify account removes its stored access token and stops its connection; conversation history may remain in the workspace. Shopify privacy requests are made available to the workspace owner for a secure export. Shopify redaction requests remove associated message content and personal identifiers; an anonymized conversation record may remain for workspace history. After Shopify sends a shop redaction request, Shopify-specific mappings, order verification records, credentials, and queued privacy request data are removed. A workspace owner can request deletion of account or workspace information using the contact method below. We may retain limited information where the law requires it or where it is needed to protect the service.</p>
 
       <h2>Your choices and requests</h2>
-      <p>Workspace members can ask their workspace owner about information in that workspace. Workspace owners can disconnect channels in Settings. For access, correction, or deletion requests concerning a ChatPilot account, use the <a href="/data-deletion">data deletion instructions</a> or contact us using the email address listed in the ChatPilot AI Agent Meta app details. We may ask for information needed to verify the request. For information a business sent through its connected channel, customers should also contact that business.</p>
+      <p>Workspace members can ask their workspace owner about information in that workspace. Workspace owners can disconnect channels and Shopify stores in Settings. For access, correction, or deletion requests concerning a ChatPilot account, use the <a href="/data-deletion">data deletion instructions</a> or contact us using the support email published in the ChatPilot App Store listing. We may ask for information needed to verify the request. For information a business sent through its connected channel, customers should also contact that business.</p>
 
       <h2>Changes to this policy</h2>
       <p>We may update this policy when the service or applicable requirements change. We will update the date at the top when a new version is published.</p>
 
-      <div class="contact"><strong>Privacy contact</strong><p>Use the contact email address listed in the ChatPilot AI Agent app details in Meta's Basic Settings for questions or privacy requests. Do not include passwords, access tokens, or unnecessary customer message content in a request.</p></div>
+      <div class="contact"><strong>Privacy contact</strong><p>Use the privacy contact published in the ChatPilot App Store listing for questions or privacy requests. Set a monitored contact address before publishing this policy. Do not include passwords, access tokens, or unnecessary customer message content in a request.</p></div>
+      <p><strong>Privacy contact:</strong> [PRIVACY CONTACT NAME/TEAM], <a href="mailto:[PRIVACY CONTACT EMAIL]">[PRIVACY CONTACT EMAIL]</a>, [PRIVACY POSTAL ADDRESS IF REQUIRED]. Replace these placeholders with a monitored contact before publishing. Do not include passwords, access tokens, or unnecessary customer message content in requests.</p>
     </main>
     <footer>ChatPilot AI Agent · <a href="/data-deletion">Data deletion</a> · <a href="/">Return to ChatPilot</a></footer>
   </body>

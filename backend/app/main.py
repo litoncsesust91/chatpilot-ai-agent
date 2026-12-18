@@ -2,13 +2,14 @@ import asyncio
 import hmac
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from html import escape
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.health import router as health_router
@@ -32,7 +33,7 @@ async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
             await worker
 
 
-def create_app() -> FastAPI:
+def create_app(static_directory: Path | None = None) -> FastAPI:
     application = FastAPI(
         title="ChatPilot AI Agent", version="0.1.0", lifespan=lifespan
     )
@@ -41,7 +42,13 @@ def create_app() -> FastAPI:
         allow_origins=[settings.app_base_url],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "X-Request-ID", "Idempotency-Key", "X-CSRF-Token"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-CSRF-Token",
+            "X-Request-ID",
+        ],
     )
 
     @application.middleware("http")
@@ -63,6 +70,7 @@ def create_app() -> FastAPI:
             "/api/webhooks/stripe",
             "/api/webhooks/resend",
             "/api/shopify/webhooks/app/uninstalled",
+            "/api/shopify/webhooks/privacy",
         }
         if unsafe_method and not exempt_path and request.cookies.get("chatpilot_session"):
             csrf_cookie = request.cookies.get("chatpilot_csrf", "")
@@ -160,45 +168,50 @@ def create_app() -> FastAPI:
     application.include_router(platform_router)
     application.include_router(shopify_router)
 
-    static_root = Path(__file__).resolve().parent / "static"
+    static_root = static_directory or Path(__file__).resolve().parent / "static"
+    public_root = Path(__file__).resolve().parents[2] / "frontend" / "public"
+
+    def serve_public_page(filename: str, title: str) -> FileResponse:
+        for directory in (static_root, public_root):
+            page = directory / filename
+            if page.is_file():
+                return FileResponse(page, media_type="text/html")
+        raise HTTPException(status_code=404, detail=f"{title} not found")
 
     @application.get("/privacy", include_in_schema=False)
     def serve_privacy_policy() -> FileResponse:
-        policy_page = static_root / "privacy.html"
-        if not policy_page.is_file():
-            policy_page = (
-                Path(__file__).resolve().parents[2] / "frontend" / "public" / "privacy.html"
-            )
-        if not policy_page.is_file():
-            raise HTTPException(status_code=404, detail="Privacy policy not found")
-        return FileResponse(policy_page, media_type="text/html")
+        return serve_public_page("privacy.html", "Privacy policy")
 
     @application.get("/data-deletion", include_in_schema=False)
     def serve_data_deletion_instructions() -> FileResponse:
-        instructions_page = static_root / "data-deletion.html"
-        if not instructions_page.is_file():
-            instructions_page = (
-                Path(__file__).resolve().parents[2]
-                / "frontend"
-                / "public"
-                / "data-deletion.html"
-            )
-        if not instructions_page.is_file():
-            raise HTTPException(status_code=404, detail="Data deletion instructions not found")
-        return FileResponse(instructions_page, media_type="text/html")
+        return serve_public_page("data-deletion.html", "Data deletion instructions")
+
+    @application.get("/terms", include_in_schema=False)
+    def serve_terms() -> FileResponse:
+        return serve_public_page("terms.html", "Terms of service")
+
+    @application.get("/support", include_in_schema=False)
+    def serve_support() -> FileResponse:
+        return serve_public_page("support.html", "Support page")
 
     if (static_root / "index.html").is_file():
         application.mount("/assets", StaticFiles(directory=static_root / "assets"), name="assets")
 
+        def render_frontend() -> HTMLResponse:
+            html = (static_root / "index.html").read_text(encoding="utf-8")
+            app_key = escape(settings.shopify_client_id or "", quote=True)
+            html = html.replace("__SHOPIFY_API_KEY__", app_key)
+            return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
         @application.get("/", include_in_schema=False)
-        def serve_frontend_root() -> FileResponse:
-            return FileResponse(static_root / "index.html")
+        def serve_frontend_root() -> HTMLResponse:
+            return render_frontend()
 
         @application.get("/{frontend_path:path}", include_in_schema=False)
-        def serve_frontend(frontend_path: str) -> FileResponse:
+        def serve_frontend(frontend_path: str) -> HTMLResponse:
             if frontend_path.startswith("api/") or frontend_path in {"health", "ready"}:
                 raise HTTPException(status_code=404, detail="Not found")
-            return FileResponse(static_root / "index.html")
+            return render_frontend()
 
     return application
 

@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.conversation import Conversation
-from app.models.shopify import OrderVerificationChallenge, ShopifyConnection
+from app.models.shopify import (
+    OrderVerificationChallenge,
+    ShopifyConnection,
+    ShopifyCustomerConversation,
+    ShopifyOrderConversation,
+)
 from app.models.workspace import Workspace
 from app.services.resend_email import EmailProviderError
 from app.services.shopify_admin import (
@@ -20,7 +25,7 @@ from app.services.shopify_admin import (
     find_order_candidate,
     read_order_status,
 )
-from app.services.shopify_oauth import ShopifyOAuthError
+from app.services.shopify_oauth import ShopifyOAuthError, shopify_customer_id_digest
 from app.services.usage_billing import record_message_usage
 from app.services.verification_delivery import (
     CodeDeliveryError,
@@ -76,6 +81,34 @@ def lookup_order_for_conversation(
     if candidate is None:
         return {"status": "verification_required"}
 
+    connection = db.scalar(
+        select(ShopifyConnection).where(
+            ShopifyConnection.workspace_id == workspace_id,
+            ShopifyConnection.status == "connected",
+        )
+    )
+    if connection is None:
+        return {"status": "unavailable"}
+    _record_shopify_order_conversation(
+        db,
+        connection_id=connection.id,
+        workspace_id=workspace_id,
+        conversation_id=conversation.id,
+        order_id=candidate.id,
+    )
+    _record_shopify_customer_conversation(
+        db,
+        connection_id=connection.id,
+        workspace_id=workspace_id,
+        conversation_id=conversation.id,
+        customer_id=candidate.customer_id,
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return {"status": "unavailable"}
+
     verified_challenge = db.scalar(
         select(OrderVerificationChallenge).where(
             OrderVerificationChallenge.workspace_id == workspace_id,
@@ -87,6 +120,13 @@ def lookup_order_for_conversation(
         )
     )
     if verified_challenge:
+        _record_shopify_customer_conversation(
+            db,
+            connection_id=verified_challenge.connection_id,
+            workspace_id=workspace_id,
+            conversation_id=conversation.id,
+            customer_id=candidate.customer_id,
+        )
         try:
             facts, retrieved_at = read_order_status(db, workspace_id, candidate.id)
         except (ShopifyQueryError, ShopifyOAuthError):
@@ -118,14 +158,6 @@ def lookup_order_for_conversation(
     if int(recent_sends or 0) >= MAX_SENDS_PER_SENDER_PER_HOUR:
         return {"status": "verification_required"}
 
-    connection = db.scalar(
-        select(ShopifyConnection).where(
-            ShopifyConnection.workspace_id == workspace_id,
-            ShopifyConnection.status == "connected",
-        )
-    )
-    if connection is None:
-        return {"status": "unavailable"}
     code = f"{secrets.randbelow(1_000_000):06d}"
     challenge_id = str(uuid4())
     code_hash = _code_hash(challenge_id, code)
@@ -138,6 +170,9 @@ def lookup_order_for_conversation(
         channel_account_id=conversation.channel_account_id,
         sender_external_id=sender_hash,
         order_id=candidate.id,
+        shopify_customer_id_hash=(
+            shopify_customer_id_digest(candidate.customer_id) if candidate.customer_id else None
+        ),
         method=method,
         code_hash=code_hash,
         status="pending",
@@ -266,6 +301,13 @@ def intercept_verification_reply(
     if hmac.compare_digest(submitted_hash, challenge.code_hash):
         challenge.status = "verified"
         challenge.used_at = now
+        _record_shopify_customer_conversation(
+            db,
+            connection_id=challenge.connection_id,
+            workspace_id=workspace_id,
+            conversation_id=conversation.id,
+            customer_id_hash=challenge.shopify_customer_id_hash,
+        )
     elif challenge.attempt_count >= MAX_CODE_ATTEMPTS:
         challenge.status = "failed"
     return True
@@ -310,6 +352,63 @@ def cleanup_expired_order_verification_challenges(
     )
     if commit:
         db.commit()
+
+
+def _record_shopify_customer_conversation(
+    db: Session,
+    *,
+    connection_id: str,
+    workspace_id: str,
+    conversation_id: str,
+    customer_id: str | None = None,
+    customer_id_hash: str | None = None,
+) -> None:
+    if customer_id_hash is None and customer_id:
+        customer_id_hash = shopify_customer_id_digest(customer_id)
+    if not customer_id_hash:
+        return
+    exists = db.scalar(
+        select(ShopifyCustomerConversation.id).where(
+            ShopifyCustomerConversation.connection_id == connection_id,
+            ShopifyCustomerConversation.shopify_customer_id_hash == customer_id_hash,
+            ShopifyCustomerConversation.conversation_id == conversation_id,
+        )
+    )
+    if exists is None:
+        db.add(
+            ShopifyCustomerConversation(
+                connection_id=connection_id,
+                workspace_id=workspace_id,
+                conversation_id=conversation_id,
+                shopify_customer_id_hash=customer_id_hash,
+            )
+        )
+
+
+def _record_shopify_order_conversation(
+    db: Session,
+    *,
+    connection_id: str,
+    workspace_id: str,
+    conversation_id: str,
+    order_id: str,
+) -> None:
+    exists = db.scalar(
+        select(ShopifyOrderConversation.id).where(
+            ShopifyOrderConversation.connection_id == connection_id,
+            ShopifyOrderConversation.order_id == order_id,
+            ShopifyOrderConversation.conversation_id == conversation_id,
+        )
+    )
+    if exists is None:
+        db.add(
+            ShopifyOrderConversation(
+                connection_id=connection_id,
+                workspace_id=workspace_id,
+                conversation_id=conversation_id,
+                order_id=order_id,
+            )
+        )
 
 
 def _conversation_sender(conversation: Conversation) -> str | None:

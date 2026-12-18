@@ -1,11 +1,13 @@
 import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pytest import MonkeyPatch
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.main import app
+from app.config import settings
+from app.main import app, create_app
 from app.request_logging import log_request
 
 
@@ -13,6 +15,37 @@ def test_health_endpoint() -> None:
     response = TestClient(app).get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_public_policy_and_support_pages_are_served() -> None:
+    client = TestClient(app)
+    for path, title in (
+        ("/privacy", "Privacy Policy"),
+        ("/data-deletion", "Data Deletion Instructions"),
+        ("/terms", "Terms of Service"),
+        ("/support", "Support"),
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert title in response.text
+
+
+def test_frontend_injects_escaped_shopify_client_id_without_exposing_secret(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text(
+        '<meta name="shopify-api-key" content="__SHOPIFY_API_KEY__">', encoding="utf-8"
+    )
+    monkeypatch.setattr(settings, "shopify_client_id", 'public-id-"<value>')
+    monkeypatch.setattr(settings, "shopify_client_secret", "must-not-be-rendered")
+
+    response = TestClient(create_app(static_directory=tmp_path)).get("/")
+
+    assert response.status_code == 200
+    assert 'content="public-id-&quot;&lt;value&gt;"' in response.text
+    assert "must-not-be-rendered" not in response.text
+    assert response.headers["cache-control"] == "no-store"
 
 
 def test_ready_endpoint_checks_database_connectivity() -> None:

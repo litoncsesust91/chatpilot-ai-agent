@@ -9,7 +9,12 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.models.conversation import Conversation
-from app.models.shopify import OrderVerificationChallenge, ShopifyConnection
+from app.models.shopify import (
+    OrderVerificationChallenge,
+    ShopifyConnection,
+    ShopifyCustomerConversation,
+    ShopifyOrderConversation,
+)
 from app.models.usage_billing import MessageUsageEvent
 from app.models.workspace import Workspace
 from app.services.order_verification import (
@@ -107,6 +112,7 @@ def test_order_verification_sends_code_out_of_band_and_hides_contact_and_code(
                                         "name": "#1001",
                                         "email": "buyer@example.com",
                                         "phone": "+12025550123",
+                                        "customer": {"id": "gid://shopify/Customer/303"},
                                     }
                                 }
                             ]
@@ -154,6 +160,8 @@ def test_order_verification_sends_code_out_of_band_and_hides_contact_and_code(
         challenge_id = challenge.id
         assert challenge.status == "pending"
         assert challenge.code_hash != calls[0]
+        assert db.scalar(select(ShopifyOrderConversation.id)) is not None
+        assert db.scalar(select(ShopifyCustomerConversation.id)) is not None
         assert "buyer@example.com" not in challenge.sender_external_id
         assert "buyer@example.com" not in str(
             db.scalar(select(MessageUsageEvent))

@@ -10,7 +10,16 @@ from app.models.faq import FAQ
 from app.models.membership import Membership
 from app.models.password_reset import PasswordResetToken
 from app.models.platform_settings import PlatformAutoAckSettings
-from app.models.shopify import OrderVerificationChallenge, ShopifyConnection, ShopifyOAuthState
+from app.models.shopify import (
+    OrderVerificationChallenge,
+    ShopifyConnection,
+    ShopifyCustomerConversation,
+    ShopifyOAuthState,
+    ShopifyOrderConversation,
+    ShopifyPendingInstallation,
+    ShopifyPrivacyRequest,
+    ShopifyStaffLink,
+)
 from app.models.subscription import Subscription
 from app.models.usage import UsageCounter, UsageReservation
 from app.models.usage_billing import BillingCalculation, MessageUsageEvent, UsageRate, UsageRateCard
@@ -34,7 +43,12 @@ __all__ = [
     "OrderVerificationChallenge",
     "Message",
     "ShopifyConnection",
+    "ShopifyCustomerConversation",
+    "ShopifyPrivacyRequest",
+    "ShopifyPendingInstallation",
     "ShopifyOAuthState",
+    "ShopifyOrderConversation",
+    "ShopifyStaffLink",
     "Subscription",
     "BillingCalculation",
     "MessageUsageEvent",

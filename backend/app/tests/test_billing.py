@@ -189,6 +189,54 @@ def test_checkout_redirect_does_not_change_entitlements(
     assert client.get("/api/billing/status").json()["plan"] == "free"
 
 
+def test_shopify_public_free_launch_overrides_stale_stripe_entitlements(
+    client: TestClient, monkeypatch: MonkeyPatch
+) -> None:
+    configure_payments(monkeypatch)
+    workspace_id, csrf = signup(client)
+    timestamp = int(time.time())
+    body, signature = signed_event(subscription_event(workspace_id, "evt_prior_pro", timestamp))
+    activated = client.post(
+        "/api/webhooks/stripe", content=body, headers={"Stripe-Signature": signature}
+    )
+    assert activated.status_code == 200
+    assert client.get("/api/billing/status").json()["plan"] == "pro"
+
+    monkeypatch.setattr(settings, "shopify_enabled", True)
+    monkeypatch.setattr(settings, "shopify_public_app", True)
+    status = client.get("/api/billing/status")
+    assert status.status_code == 200
+    assert status.json() == {
+        "plan": "free",
+        "status": "active",
+        "current_period_end": None,
+        "payments_enabled": False,
+        "shopify_public_app": True,
+    }
+    assert client.get("/api/auth/me").json()["plan"] == "free"
+
+    blocked = client.post(
+        "/api/billing/checkout",
+        headers={**csrf, "Idempotency-Key": "public-free-checkout-001"},
+    )
+    assert blocked.status_code == 503
+    assert blocked.json()["error"]["code"] == "shopify_app_pricing_required"
+    portal = client.post("/api/billing/portal", headers=csrf)
+    assert portal.status_code == 503
+    assert portal.json()["error"]["code"] == "shopify_app_pricing_required"
+
+    new_body, new_signature = signed_event(
+        subscription_event(workspace_id, "evt_public_stripe_rejected", timestamp + 1)
+    )
+    stripe_event = client.post(
+        "/api/webhooks/stripe",
+        content=new_body,
+        headers={"Stripe-Signature": new_signature},
+    )
+    assert stripe_event.status_code == 503
+    assert stripe_event.json()["error"]["code"] == "shopify_app_pricing_required"
+
+
 def test_stripe_webhook_rejects_oversized_payload_before_parsing(client: TestClient) -> None:
     from app.api.billing import MAX_STRIPE_WEBHOOK_BYTES
 

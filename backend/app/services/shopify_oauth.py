@@ -42,15 +42,16 @@ class ShopifyTokenBundle:
 
 
 def shopify_ready() -> bool:
-    return bool(
+    shared = bool(
         settings.shopify_enabled
         and settings.shopify_client_id
         and settings.shopify_client_secret
         and settings.shopify_app_url
-        and settings.shopify_app_install_url
-        and settings.shopify_callback_url
         and settings.shopify_token_encryption_key
     )
+    if settings.shopify_public_app:
+        return shared
+    return bool(shared and settings.shopify_app_install_url and settings.shopify_callback_url)
 
 
 def normalize_shop_domain(shop: str) -> str:
@@ -148,6 +149,7 @@ def exchange_authorization_code(shop: str, code: str) -> ShopifyTokenBundle:
                 "client_id": settings.shopify_client_id,
                 "client_secret": settings.shopify_client_secret.get_secret_value(),
                 "code": code,
+                "expiring": "1",
             },
             headers={"Accept": "application/json"},
             timeout=10.0,
@@ -159,6 +161,46 @@ def exchange_authorization_code(shop: str, code: str) -> ShopifyTokenBundle:
     bundle = _token_bundle(payload)
     if bundle is None:
         raise ShopifyOAuthError("shopify_exchange_failed")
+    if SHOPIFY_REQUIRED_SCOPE not in bundle.scopes:
+        raise ShopifyOAuthError("shopify_scope_missing")
+    return bundle
+
+
+def exchange_shopify_id_token(shop: str, id_token: str) -> ShopifyTokenBundle:
+    """Exchange a verified Shopify Admin ID token for an expiring offline token."""
+    if (
+        not settings.shopify_client_id
+        or not settings.shopify_client_secret
+        or not settings.shopify_token_encryption_key
+    ):
+        raise ShopifyOAuthError("shopify_not_configured")
+    normalized_shop = normalize_shop_domain(shop)
+    try:
+        response = httpx.post(
+            f"https://{normalized_shop}/admin/oauth/access_token",
+            data={
+                "client_id": settings.shopify_client_id,
+                "client_secret": settings.shopify_client_secret.get_secret_value(),
+                "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+                "subject_token": id_token,
+                "subject_token_type": "urn:shopify:params:oauth:token-type:id_token",
+                "requested_token_type": "urn:shopify:params:oauth:token-type:offline-access-token",
+                "expiring": "1",
+            },
+            headers={"Accept": "application/json"},
+            timeout=10.0,
+        )
+        if response.status_code == 400:
+            raise ShopifyOAuthError("shopify_id_token_invalid")
+        response.raise_for_status()
+        payload = response.json()
+    except ShopifyOAuthError:
+        raise
+    except (httpx.HTTPError, ValueError) as error:
+        raise ShopifyOAuthError("shopify_token_exchange_failed") from error
+    bundle = _token_bundle(payload)
+    if bundle is None:
+        raise ShopifyOAuthError("shopify_token_exchange_failed")
     if SHOPIFY_REQUIRED_SCOPE not in bundle.scopes:
         raise ShopifyOAuthError("shopify_scope_missing")
     return bundle
@@ -329,6 +371,22 @@ def _as_utc(value: datetime) -> datetime:
 def encrypt_shopify_token(token: str) -> str:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+    key = _shopify_encryption_key()
+    nonce = secrets.token_bytes(12)
+    encrypted = AESGCM(key).encrypt(nonce, token.encode("utf-8"), SHOPIFY_TOKEN_AAD)
+    return "v1:" + base64.urlsafe_b64encode(nonce + encrypted).decode("ascii")
+
+
+def shopify_customer_id_digest(customer_id: str) -> str:
+    key = _shopify_encryption_key()
+    return hmac.new(
+        key,
+        b"chatpilot-shopify-customer-id-v1:" + customer_id.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _shopify_encryption_key() -> bytes:
     if not settings.shopify_token_encryption_key:
         raise ShopifyOAuthError("shopify_encryption_unavailable")
     try:
@@ -339,9 +397,7 @@ def encrypt_shopify_token(token: str) -> str:
         raise ShopifyOAuthError("shopify_encryption_key_invalid") from error
     if len(key) != 32:
         raise ShopifyOAuthError("shopify_encryption_key_invalid")
-    nonce = secrets.token_bytes(12)
-    encrypted = AESGCM(key).encrypt(nonce, token.encode("utf-8"), SHOPIFY_TOKEN_AAD)
-    return "v1:" + base64.urlsafe_b64encode(nonce + encrypted).decode("ascii")
+    return key
 
 
 def decrypt_shopify_token(value: str) -> str:
@@ -350,12 +406,8 @@ def decrypt_shopify_token(value: str) -> str:
     if not value.startswith("v1:") or not settings.shopify_token_encryption_key:
         raise ShopifyOAuthError("shopify_token_invalid")
     try:
-        key = base64.urlsafe_b64decode(
-            settings.shopify_token_encryption_key.get_secret_value().encode("ascii")
-        )
+        key = _shopify_encryption_key()
         payload = base64.urlsafe_b64decode(value[3:].encode("ascii"))
-        if len(key) != 32:
-            raise ValueError
         plaintext: bytes = AESGCM(key).decrypt(
             payload[:12], payload[12:], SHOPIFY_TOKEN_AAD
         )

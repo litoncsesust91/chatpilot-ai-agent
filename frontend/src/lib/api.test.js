@@ -5,6 +5,7 @@ import { api, ApiError } from "./api.ts";
 
 const originalFetch = globalThis.fetch;
 const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -13,6 +14,76 @@ afterEach(() => {
   } else {
     delete globalThis.document;
   }
+  if (originalWindow) {
+    Object.defineProperty(globalThis, "window", originalWindow);
+  } else {
+    delete globalThis.window;
+  }
+});
+
+test("uses a Shopify ID token for embedded requests when browser cookies are unavailable", async () => {
+  let request;
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      self: {},
+      top: {},
+      location: { search: "?host=admin-store" },
+      shopify: { idToken: async () => "short-lived-shopify-id-token" },
+    },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { cookie: "" },
+  });
+  globalThis.fetch = async (input, init) => {
+    request = { input, init };
+    return Response.json({ linked: true });
+  };
+
+  assert.deepEqual(await api("/api/shopify/embedded/link", { method: "POST", body: "{}" }), {
+    linked: true,
+  });
+  assert.equal(
+    new Headers(request.init.headers).get("Authorization"),
+    "Bearer short-lived-shopify-id-token",
+  );
+});
+
+test("retries an embedded request once when Shopify asks for a refreshed session token", async () => {
+  let tokenCalls = 0;
+  const authorizationHeaders = [];
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      self: {},
+      top: {},
+      location: { search: "?host=admin-store" },
+      shopify: { idToken: async () => `session-token-${++tokenCalls}` },
+    },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { cookie: "" },
+  });
+  let requests = 0;
+  globalThis.fetch = async (_input, init) => {
+    requests += 1;
+    authorizationHeaders.push(new Headers(init.headers).get("Authorization"));
+    if (requests === 1) {
+      return Response.json(
+        { error: { code: "shopify_session_invalid", message: "Refresh the session." } },
+        { status: 401, headers: { "X-Shopify-Retry-Invalid-Session-Request": "1" } },
+      );
+    }
+    return Response.json({ linked: true });
+  };
+
+  assert.deepEqual(await api("/api/shopify/embedded/link", { method: "POST", body: "{}" }), {
+    linked: true,
+  });
+  assert.equal(requests, 2);
+  assert.deepEqual(authorizationHeaders, ["Bearer session-token-1", "Bearer session-token-2"]);
 });
 
 test("maps a structured API error and sends CSRF and credentials", async () => {

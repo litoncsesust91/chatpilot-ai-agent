@@ -14,3 +14,4 @@ class BillingStatus(BaseModel):
     status: str
     current_period_end: str | None
     payments_enabled: bool
+    shopify_public_app: bool

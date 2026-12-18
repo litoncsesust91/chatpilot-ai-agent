@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -12,6 +13,7 @@ from app.api.dependencies import (
     require_csrf,
 )
 from app.db import get_db
+from app.models.shopify import ShopifyConnection, ShopifyStaffLink
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -27,6 +29,7 @@ from app.services.password_reset import (
 )
 from app.services.platform_access import is_platform_admin
 from app.services.sessions import get_session_user
+from app.services.shopify_session import ShopifySessionTokenError, verify_shopify_id_token
 from app.services.usage import usage_summary
 from app.services.workspace_preferences import auto_ack_preferences
 
@@ -100,6 +103,25 @@ def logout_route(
         session.revoked_at = datetime.now(UTC)
         db.commit()
     from app.config import settings
+
+    is_bearer = request.headers.get("Authorization", "").casefold().startswith("bearer ")
+    if settings.shopify_public_app and is_bearer:
+        try:
+            identity = verify_shopify_id_token(request_session_token(request))
+        except ShopifySessionTokenError:
+            identity = None
+        if identity is not None:
+            link_id = db.scalar(
+                select(ShopifyStaffLink.id)
+                .join(ShopifyConnection, ShopifyConnection.id == ShopifyStaffLink.connection_id)
+                .where(
+                    ShopifyConnection.shop_domain == identity.shop_domain,
+                    ShopifyStaffLink.shopify_user_id == identity.shopify_user_id,
+                )
+            )
+            if link_id is not None:
+                db.execute(delete(ShopifyStaffLink).where(ShopifyStaffLink.id == link_id))
+                db.commit()
 
     response.delete_cookie(
         SESSION_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
