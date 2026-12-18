@@ -8,7 +8,7 @@ RUN npm run build
 FROM python:3.12-slim AS app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8000
+    PORT=10000
 WORKDIR /app
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
@@ -18,5 +18,5 @@ RUN pip install --no-cache-dir .
 COPY --from=frontend-build /web/dist ./app/static
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
 USER appuser
-EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --no-access-log"]
+EXPOSE 10000
+CMD ["sh", "-c", "if [ \"${RUN_MIGRATIONS_ON_START:-false}\" = \"true\" ]; then echo 'Running database migrations'; alembic upgrade head || exit $?; fi; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --no-access-log"]

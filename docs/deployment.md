@@ -11,7 +11,7 @@ Configure it as follows:
 1. Push the repository to Git. In Render, create a Docker Web Service and set its root directory to `ChatPilot AI Agent` (the project is nested in the repository). Use the Dockerfile in that directory.
 2. Create a Supabase Free project. Copy its **Session pooler** PostgreSQL connection string from the Supabase Connect panel and set it as Render's `DATABASE_URL`. This app normalizes standard PostgreSQL URLs to its Psycopg 3 driver. Use the session pooler for this long-running web service when a direct connection is unavailable; Supabase describes transaction pooling as the serverless/short-lived connection option. [Supabase connection options](https://supabase.com/docs/guides/database/connecting-to-postgres).
 3. Set `APP_ENV=production`, `COOKIE_SECURE=true`, `APP_BASE_URL` to the Render HTTPS URL, and a generated `SECRET_KEY` in Render's environment settings. Keep `PAYMENTS_ENABLED=false` unless Stripe test credentials and webhook configuration are available.
-4. Render's pre-deploy migration command is only available on paid web services. For this single-instance free demo, leave Render's Docker Command override blank so the Dockerfile's default command runs `alembic upgrade head` before starting Uvicorn. This applies the idempotent migration on each start. Use this only for a non-production, single-instance demo; use the one-time release migration described below before scaling or accepting production data. [Render deploy-command limits](https://render.com/docs/deploys).
+4. Render's pre-deploy migration command is only available on paid web services, and Free web services don't provide Shell or one-off jobs. For a single-instance free demo only, set `RUN_MIGRATIONS_ON_START=true`; the image will log and apply migrations before starting Uvicorn on every start. This can delay startup and is not suitable for multiple instances. For a paid service, leave this unset/false and set Render's **Pre-Deploy Command** to `alembic upgrade head`. [Render deploy-command limits](https://render.com/docs/deploys), [Free service limitations](https://render.com/docs/free), [Shell access](https://render.com/docs/ssh).
 5. To test real AI drafts, set `AI_ENABLED=true` and add an OpenAI-compatible provider key. This provider usage is billed separately from hosting. Leave email disconnected until Resend has a verified receiving/sending domain and webhook secret.
 
 The Render service may be asleep when Resend sends a webhook, so inbound message delivery is not dependable on this free setup. Do not use real customer data or rely on it for support operations. Render's own Free Postgres is another demo option, but it expires after 30 days; the Supabase option avoids that specific expiry but still pauses for low activity and has no automatic backups. Railway is an alternative with $5 monthly usage credits, but its Free services sleep when idle and app/database consumption shares those credits. [Railway Free plan](https://docs.railway.com/pricing/plans).
@@ -29,10 +29,14 @@ Configure the service with:
 | Pre-deploy / release command | `alembic upgrade head` |
 | Readiness path | `/ready` |
 | Liveness path | `/health` |
-| Port | The platform-provided `PORT` (defaults to 8000 locally) |
+| Port | The platform-provided `PORT` (Render defaults to 10000; Compose uses 8000) |
 | Acknowledgment worker | Started automatically by each web process |
 
 Run the release command once per release before web processes start. Never run migrations from every web replica. Use the platform's managed deployment lock or release-command facility so two releases cannot run migrations concurrently. Back up PostgreSQL before a schema change and verify the backup restore process before launch.
+
+### Render start timeout troubleshooting
+
+The image build and the service start are separate phases. If the image builds/pushes successfully but Render times out after `==> Deploying...`, inspect runtime logs for the new instance. The Docker image normally starts Uvicorn immediately; only a single-instance demo with `RUN_MIGRATIONS_ON_START=true` runs Alembic before opening the port. On paid Render services, use the pre-deploy command instead so database migrations don't delay the web process binding to `0.0.0.0:$PORT`. PostgreSQL connections have a 10-second connect timeout to surface unreachable or misconfigured databases promptly. If migration logs show a connection failure, verify `DATABASE_URL`, database availability, network/SSL settings, and credentials. Render's web service start command has a 15-minute timeout and the app must bind the platform `PORT` to be detected. [Render troubleshooting](https://render.com/docs/troubleshooting-deploys), [port binding](https://render.com/docs/web-services), [deploy commands](https://render.com/docs/deploys).
 
 ## Environment and secrets
 
@@ -61,7 +65,3 @@ Store values only in the host's secret manager. Do not enable billing or email u
 8. Verify the database backup and restoration process. Review privacy, retention, support, and incident-response procedures before inviting real users.
 
 Record the public URL, deployment commit, migration revision, test results, and any provider-specific deviations in the release notes. A successful staging smoke check is not customer validation and does not validate the proposed $19 price. Complete the interview workflow in `customer-validation.md` before opening self-serve paid signup.
-
-
-
-/bin/sh -c alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log

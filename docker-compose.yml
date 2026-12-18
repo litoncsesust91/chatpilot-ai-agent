@@ -1,5 +1,6 @@
 x-app-environment: &app-environment
   APP_ENV: ${APP_ENV:-development}
+  PORT: 8000
   SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
   DATABASE_URL: postgresql+psycopg://chatpilot:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/chatpilot
   COOKIE_SECURE: ${COOKIE_SECURE:-false}

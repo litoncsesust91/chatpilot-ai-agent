@@ -25,7 +25,7 @@ AI and payments are disabled by default. With AI disabled, draft generation uses
 
 ## Docker Compose
 
-Set `SECRET_KEY` in `.env`, then run `docker compose up --build`. Compose starts PostgreSQL, applies migrations, serves the built React app and API at `http://localhost:8000`, and runs the delayed-acknowledgment worker. Do not scale multiple app replicas while they run startup migrations; production deployments should use the platform's single release-migration step before starting or scaling web instances.
+Set `SECRET_KEY` in `.env`, then run `docker compose up --build`. Compose starts PostgreSQL, applies migrations, serves the built React app and API at `http://localhost:8000`, and runs the delayed-acknowledgment worker. The image itself starts Uvicorn without running migrations; production deployments should use the platform's single pre-deploy/release migration step before starting or scaling web instances. `RUN_MIGRATIONS_ON_START=true` is a single-instance demo fallback for hosts without release commands, not a production setting.
 
 For production, set `APP_ENV=production`, `COOKIE_SECURE=true`, a strong unique `SECRET_KEY`, managed PostgreSQL, and `APP_BASE_URL` to the HTTPS site origin. Add provider keys only through the hosting platform's secret manager. Run `alembic upgrade head` as a single release/deploy migration before starting or scaling application instances; do not run migrations in every replica. `/health` checks process availability and `/ready` checks database connectivity. Configure the hosting platform to use `/ready` as its readiness probe.
 

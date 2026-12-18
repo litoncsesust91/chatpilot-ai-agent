@@ -7,6 +7,8 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 project_env = dotenv_values(Path(__file__).resolve().parents[2] / ".env")
+
+
 def normalize_database_url(value: str) -> str:
     """Use the installed Psycopg 3 driver for common managed-Postgres URL schemes."""
     if value.startswith("postgres://"):
@@ -25,7 +27,9 @@ class Base(DeclarativeBase):
     pass
 
 
-connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
+connect_args = (
+    {"check_same_thread": False} if database_url.startswith("sqlite") else {"connect_timeout": 10}
+)
 engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
 if database_url.startswith("sqlite"):
 
